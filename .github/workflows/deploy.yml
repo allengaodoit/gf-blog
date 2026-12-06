@@ -30,6 +30,19 @@ jobs:
           hugo-version: '0.169.0'    # 与你本地版本一致
           extended: true             # Blowfish 需要 extended 版
 
+      - name: Debug config files     # ← 新增调试步骤（修好后删除）
+        run: |
+          echo "=== 查找 _stream.toml ==="
+          find . -name "_stream.toml"
+          echo "=== 列出仓库所有 toml 文件 ==="
+          find . -name "*.toml" -not -path "./themes/*" | head -50
+          echo "=== 主题子模块内的 toml ==="
+          find themes -name "*.toml" 2>/dev/null | head -30
+          echo "=== 根配置 hugo.toml ==="
+          cat hugo.toml
+          echo "=== config 目录内容 ==="
+          find config -type f 2>/dev/null && cat config/_default/*.toml 2>/dev/null || echo "无 config 目录"
+
       - name: Build
         run: hugo --minify
 
