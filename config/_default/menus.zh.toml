@@ -22,11 +22,10 @@
   pageRef = "high-perf-network/rdma"    # 指向你新建的板块
   weight = 20
 
-#[[main]]
-#  name = "example sub-menu 1"
-#  parent = "Parent"
-#  pageRef = "posts"
-#  weight = 20
+[[main]]
+  name = "关于"
+  pageRef = "about"
+  weight = 20
 
 #[[main]]
 #  name = "example sub-menu 2"
