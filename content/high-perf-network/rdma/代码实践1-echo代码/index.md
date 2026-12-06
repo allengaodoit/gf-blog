@@ -13,7 +13,7 @@ summary: "用 200 行 C 实现 RDMA epoll 客户端"
 categories: ["高性能网络"]
 tags: ["RDMA", "Linux", "epoll", "C"]
 series: ["rdma系列"]
-series_order: 2
+series_order: 8
 weight: 10
 showTableOfContents: true
 showReadingTime: true

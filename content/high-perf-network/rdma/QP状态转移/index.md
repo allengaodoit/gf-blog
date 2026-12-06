@@ -8,7 +8,7 @@ summary: "QP状态转移解释"
 categories: ["高性能网络"]
 tags: ["RDMA", "Linux", "epoll", "C"]
 series: ["rdma系列"]
-series_order: 1
+series_order: 3
 weight: 10
 showTableOfContents: true
 showReadingTime: true

@@ -84,6 +84,7 @@ forgejoDefaultServer = "https://codeberg.org"
   showDateOnlyInArticle = false
   showDateUpdated = false
   showAuthor = true
+  showComments = true
   # showAuthorBottom = false
   showHero = true
   heroStyle = "thumbAndBackground" # valid options: basic, big, background, thumbAndBackground

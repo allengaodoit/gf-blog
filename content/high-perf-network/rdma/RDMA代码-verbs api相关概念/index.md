@@ -8,7 +8,7 @@ summary: "verbs api相关概念对象及关系"
 categories: ["高性能网络"]
 tags: ["RDMA", "Linux", "epoll", "C"]
 series: ["rdma系列"]
-series_order: 1
+series_order: 6
 weight: 10
 showTableOfContents: true
 showReadingTime: true
