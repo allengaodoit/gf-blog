@@ -1,0 +1,40 @@
+/* ===== 亮色模式渐变 ===== */
+body {
+  background: linear-gradient(135deg,
+    #f8fafc 0%,
+    #e0f2fe 50%,
+    #dbeafe 100%) !important;
+  background-attachment: fixed !important;
+}
+
+/* ===== 暗色模式渐变 ===== */
+.dark body {
+  background: linear-gradient(135deg,
+    #0f172a 0%,
+    #0c1e3a 100%) !important;
+  background-attachment: fixed !important;
+}
+
+/* ===== 拓宽正文容器（合并所有宽度覆盖） ===== */
+.article-content,
+.max-w-prose,
+.article-container,
+.prose,
+.max-w-3xl,
+.max-w-2xl,
+.max-w-\[60rem\],
+.max-w-\[65rem\] {
+  max-width: 80rem !important;
+}
+
+/* 防止正文内部的代码块/表格等子元素仍带窄宽度限制 */
+.article-content .max-w-prose,
+.article-content .max-w-3xl,
+.article-content .prose {
+  max-width: 100% !important;
+}
+
+/* 让表格铺满容器 */
+.prose table {
+  width: 100%;
+}

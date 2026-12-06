@@ -1,0 +1,22 @@
+# Hugo 构建产物
+public/
+resources/_gen/
+
+# Hugo 锁文件
+.hugo_build.lock
+
+# 调试备份文件
+*.bak
+*~
+
+# 操作系统杂物
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 编辑器目录
+.vscode/
+.idea/
+
+# 依赖与工具缓存
+node_modules/
