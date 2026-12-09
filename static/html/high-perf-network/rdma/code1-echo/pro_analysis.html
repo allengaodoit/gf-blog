@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>RDMA RC Echo 泳道图（QP状态 + 交互报文版）</title>
+<style>
+  body { font-family:"Microsoft YaHei",sans-serif; background:#0f172a; color:#e2e8f0; margin:0; padding:24px; }
+  h1 { font-size:20px; } .tip{color:#94a3b8;font-size:13px;margin-bottom:14px}
+  table { border-collapse:collapse; width:1500px; margin:auto; }
+  th { background:#1e293b; border:1px solid #334155; padding:10px; font-size:15px; }
+  th small{display:block;color:#64748b;font-size:11px;font-weight:normal}
+  td { border:1px solid #1e293b; vertical-align:middle; padding:3px 4px; }
+  td.time { width:52px; text-align:center; color:#fbbf24; font-weight:bold; background:#1e293b; font-size:13px; }
+  td.lane { width:310px; }
+  td.pkt { width:210px; font-family:Consolas,monospace; font-size:11px; background:#020617; color:#a5f3fc; line-height:1.55; }
+  td.pkt b { color:#f472b6; font-size:12px; }
+  td.pkt .dir { color:#fde047; }
+  td.qp { width:135px; text-align:center; font-family:Consolas,monospace; font-size:12px; background:#020617; }
+  td.qp b { display:inline-block; padding:3px 7px; border-radius:4px; margin:2px; }
+  td.note { width:190px; background:#1a2332; border-left:3px solid #f59e0b; color:#fde68a;
+            font-size:11px; padding:6px 8px; line-height:1.5; }
+  .node { padding:7px 10px; border-radius:6px; cursor:pointer; font-size:13px; font-family:Consolas,monospace;
+          border:1px solid; transition:transform .15s, box-shadow .15s; display:block; }
+  .node:hover { transform:scale(1.02); box-shadow:0 0 10px rgba(56,189,248,.5); }
+  .node.active { outline:2px solid #f59e0b; }
+  .s { background:#14532d; border-color:#22c55e; }
+  .c { background:#1e3a8a; border-color:#3b82f6; }
+  .idle { color:#334155; text-align:center; font-size:11px; }
+  .phase td { background:#334155; color:#fde047; text-align:center; font-weight:bold; padding:5px; }
+  .arrow { color:#7dd3fc; font-size:12px; text-align:center; }
+  .st-init  { background:#7c2d12; color:#fdba74; }
+  .st-rtr   { background:#713f12; color:#fde047; }
+  .st-rts   { background:#14532d; color:#4ade80; }
+  .st-err   { background:#7f1d1d; color:#fca5a5; }
+  .st-none  { color:#334155; }
+  .chg { outline:1px dashed #f59e0b; }
+  .pkt-hit { outline:1px dashed #f472b6; }  /* 本行有报文收发 */
+  .panel { position:fixed; right:16px; top:16px; width:470px; max-height:82vh; overflow:auto;
+           background:#1e293b; border:1px solid #475569; border-radius:10px; padding:16px;
+           display:none; box-shadow:0 8px 30px rgba(0,0,0,.6); z-index:9; }
+  .panel h3 { margin:0 0 6px; color:#fbbf24; font-size:16px; }
+  .panel pre { background:#020617; padding:10px; border-radius:6px; font-size:12px;
+               overflow:auto; white-space:pre-wrap; color:#a5f3fc; }
+  .panel p { font-size:13px; color:#cbd5e1; line-height:1.6; }
+  .close { float:right; cursor:pointer; color:#f87171; font-size:18px; }
+  .legend{font-size:12px;color:#94a3b8;margin:14px auto 0;width:1500px}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+</style>
+</head>
+
+<body>
+<h1>RDMA RC Echo Server/Client — 泳道时序图（QP 状态 + 交互报文全景）<img src="https://hits.gf1842781928.workers.dev/gf-blog/html/high-perf-network/rdma/code1-echo/pro_analysis.svg?action=hit&title=%E6%B5%8F%E8%A7%88&count_bg=%233DC8C0&title_bg=%23555555&edge_flat=false" ...>
+</h1>
+<div class="tip">每一行 = 同一时刻。「交互报文」列显示 CM/数据报文与参数流向（粉框 = 本行有报文收发）；「QP 状态」列橙框 = 本行发生状态迁移。报文与迁移一一对应：每个迁移都由某个报文触发。</div>
+
+<table>
+<tr>
+  <th style="width:52px">时刻</th>
+  <th>Client<br><small>主动方</small></th>
+  <th>Server<br><small>:7471 被动方</small></th>
+  <th>交互报文 / 参数<br><small>C=Client S=Server</small></th>
+  <th>QP 状态<br><small>C / S</small></th>
+  <th style="width:190px">备注 / 里程碑</th>
+</tr>
+
+<tr class="phase"><td colspan="6">阶段 ① 资源与监听准备（QP 尚未创建，无任何报文）</td></tr>
+
+<tr>
+  <td class="time">t0</td>
+  <td class="lane"><span class="node c" id="cl_setup">create_event_channel<br>create_id(RDMA_PS_TCP)</span></td>
+  <td class="lane"><span class="node s" id="sv_setup">create_event_channel<br>create_id(RDMA_PS_TCP)</span></td>
+  <td class="pkt"><b class="st-none">— 无报文</b></td>
+  <td class="qp"><b class="st-none">QP 未创建</b></td>
+  <td class="note">cm_id ≠ QP，纯本机动作</td>
+</tr>
+<tr>
+  <td class="time">t1</td>
+  <td class="lane idle">（client 不需要 bind）</td>
+  <td class="lane"><span class="node s" id="sv_bind">rdma_bind_addr(listen_id, :7471)</span></td>
+  <td class="pkt"><b class="st-none">— 无报文</b></td>
+  <td class="qp"><b class="st-none">QP 未创建</b></td>
+  <td class="note">≈ TCP bind()：选设备+登记端口</td>
+</tr>
+<tr>
+  <td class="time">t2</td>
+  <td class="lane idle">—</td>
+  <td class="lane"><span class="node s" id="sv_listen">rdma_listen(listen_id, 1)</span></td>
+  <td class="pkt"><b class="st-none">— 无报文</b></td>
+  <td class="qp"><b class="st-none">QP 未创建</b></td>
+  <td class="note">阻塞等连接请求</td>
+</tr>
+
+<tr class="phase"><td colspan="6">阶段 ② 连接建立（CM 三报文 REQ → REP → RTU 驱动全部状态迁移）</td></tr>
+
+<tr>
+  <td class="time">t3</td>
+  <td class="lane"><span class="node c" id="cl_resolve">rdma_resolve_addr(NULL → srv:7471)<br>→ 等 ADDR_RESOLVED</span></td>
+  <td class="lane idle">（阻塞于 get_cm_event）</td>
+  <td class="pkt"><b class="st-none">—（路由查询，ARP/ND 可能出现）</b></td>
+  <td class="qp"><b class="st-none">QP 未创建</b></td>
+  <td class="note">IP→设备映射，本机路由表</td>
+</tr>
+<tr>
+  <td class="time">t4</td>
+  <td class="lane arrow">◀ ADDR_RESOLVED 事件</td>
+  <td class="lane idle">—</td>
+  <td class="pkt"><b class="st-none">—</b></td>
+  <td class="qp"><b class="st-none">QP 未创建</b></td>
+  <td class="note">异步事件</td>
+</tr>
+<tr>
+  <td class="time">t5</td>
+  <td class="lane"><span class="node c" id="cl_route">rdma_resolve_route(2000ms)<br>→ 等 ROUTE_RESOLVED</span></td>
+  <td class="lane idle">—</td>
+  <td class="pkt"><b class="st-none">—（RoCEv2：ARP 解析对端 MAC→GID 映射）</b></td>
+  <td class="qp"><b class="st-none">QP 未创建</b></td>
+  <td class="note">此后 id->verbs 可用</td>
+</tr>
+<tr>
+  <td class="time">t6</td>
+  <td class="lane"><span class="node c" id="cl_qp">build_qp(): alloc_pd → create_cq<br>rdma_create_qp(RC) → reg_mr</span></td>
+  <td class="lane idle">—</td>
+  <td class="pkt"><b class="st-none">— 无报文</b><br>产出：<span class="dir">client 的 QPN + 初始 PSN</span><br>（装在本地，等 connect 发出）</td>
+  <td class="qp"><span class="chg"><b class="st-init">C: INIT</b></span><br><b class="st-none">S: 未创建</b></td>
+  <td class="note">★ QPN 此刻由驱动分配；必在 route 后、connect 前</td>
+</tr>
+<tr>
+  <td class="time">t7</td>
+  <td class="lane"><span class="node c" id="cl_connect">rdma_connect(id, NULL)<br>→ 等 ESTABLISHED</span></td>
+  <td class="lane"><span class="node s" id="sv_getreq">CONNECT_REQUEST！<br>conn_id = event->id</span></td>
+  <td class="pkt"><span class="pkt-hit"><b>① REQ</b> <span class="dir">C → S</span></span><br>携带：<br>· C 的 QPN ←t6 分配<br>· C 的初始 PSN<br>· C 的 GID/路径参数<br>· Responder Resources<br>· private_data(可选)</td>
+  <td class="qp"><b class="st-init">C: INIT</b><br><b class="st-none">S: 未创建</b></td>
+  <td class="note">CM 报文走 UDP 4791（RoCEv2）；server 用 REQ 参数稍后迁 RTR</td>
+</tr>
+<tr>
+  <td class="time">t8</td>
+  <td class="lane idle">（阻塞等事件）</td>
+  <td class="lane"><span class="node s" id="sv_res">alloc_pd / create_cq<br>rdma_create_qp(conn_id)<br>reg_mr(recv_buf)</span></td>
+  <td class="pkt"><b class="st-none">— 无报文</b><br>产出：<span class="dir">server 的 QPN + 初始 PSN</span><br>（等 accept 时装进 REP）</td>
+  <td class="qp"><b class="st-init">C: INIT</b><br><span class="chg"><b class="st-init">S: INIT</b></span></td>
+  <td class="note">server QP 在事件之后才建</td>
+</tr>
+<tr>
+  <td class="time">t9</td>
+  <td class="lane idle">—</td>
+  <td class="lane"><span class="node s" id="sv_recv">ibv_post_recv(wr_id=100)</span></td>
+  <td class="pkt"><b class="st-none">— 无报文（本机操作）</b></td>
+  <td class="qp"><b class="st-init">C: INIT</b><br><b class="st-init">S: INIT</b></td>
+  <td class="note">★ INIT 态允许 post_recv——先 post_recv 再 accept 的状态依据</td>
+</tr>
+<tr>
+  <td class="time">t10</td>
+  <td class="lane arrow">◀ REP：C: INIT→RTR<br>◀ RTU：C: RTR→RTS<br>→ ESTABLISHED 事件</td>
+  <td class="lane"><span class="node s" id="sv_accept">rdma_accept(conn_id, NULL)</span><br>
+    <span style="font-size:11px;color:#4ade80">内核：S: INIT→RTR→RTS<br>→ 发 REP、RTU</span></td>
+  <td class="pkt"><span class="pkt-hit"><b>② REP</b> <span class="dir">S → C</span></span><br>携带：<br>· S 的 QPN → 填 C 的 dest_qp<br>· S 的初始 PSN → 填 C 的 rq_psn<br>· RNR Retry / ACK Delay<br>触发：C: INIT→RTR<br><span class="pkt-hit"><b>③ RTU</b> <span class="dir">S → C</span></span><br>无参数，就绪宣告<br>触发：C: RTR→RTS + ESTABLISHED</td>
+  <td class="qp"><span class="chg"><b class="st-rtr">S: INIT→RTR</b></span><br><span class="chg"><b class="st-rts">S: RTR→RTS</b> ✅先</span><br><span class="chg"><b class="st-rtr">C: INIT→RTR</b></span><br><span class="chg"><b class="st-rts">C: RTR→RTS</b> ✅后</span></td>
+  <td class="note"><b>建链完成点！</b>S 的 RTS 严格早于 C 的——REP 必须等 S 迁完才发出；C 迁 RTR 的参数全在 REP 里</td>
+</tr>
+<tr>
+  <td class="time">t11</td>
+  <td class="lane idle">—</td>
+  <td class="lane"><span class="node s" id="sv_ack">rdma_ack_cm_event(event)</span></td>
+  <td class="pkt">（REP 的 CM 层 ACK <span class="dir">C → S</span> 由内核自动处理）</td>
+  <td class="qp"><b class="st-rts">C: RTS</b> ✅<br><b class="st-rts">S: RTS</b> ✅</td>
+  <td class="note">事件必须 ack；控制面工作结束</td>
+</tr>
+
+<tr class="phase"><td colspan="6">阶段 ③ 数据传输（CM 退场，数据报文走 IB 传输层）</td></tr>
+
+<tr>
+  <td class="time">t12</td>
+  <td class="lane"><span class="node c" id="cl_send">ibv_post_send(IBV_WR_SEND)</span></td>
+  <td class="lane idle">—</td>
+  <td class="pkt"><span class="pkt-hit"><b>④ SEND</b> <span class="dir">C → S</span></span><br>BTH opcode=0x04 (Send Only)<br>· QPN = S 的 QPN（来自REP）<br>· PSN = C 的初始 PSN<br>· 18 字节 payload<br>· AckReq=1<br>+ <b>AckReq 触发的 ⑤ ACK</b></td>
+  <td class="qp"><b class="st-rts">C: RTS</b><br><b class="st-rts">S: RTS</b></td>
+  <td class="note">抓包对应 BTH opcode=0x04（D8 可验证）；只有 RTS 态允许 post_send</td>
+</tr>
+<tr>
+  <td class="time">t13</td>
+  <td class="lane idle">—</td>
+  <td class="lane idle">—（硬件自动处理）</td>
+  <td class="pkt"><span class="pkt-hit"><b>⑤ ACK</b> <span class="dir">S → C</span></span><br>opcode=0x11 (Acknowledge)<br>· AETH: MSN（确认到第几个包）<br>· PSN = 已收 PSN<br>硬件校验 PSN 后自动回复，<b>无软件参与</b></td>
+  <td class="qp"><b class="st-rts">C: RTS</b><br><b class="st-rts">S: RTS</b></td>
+  <td class="note">同时写两端 CQE：S 的 recv CQE + C 的 send CQE 由同一 ACK 链路触发</td>
+</tr>
+<tr>
+  <td class="time">t14</td>
+  <td class="lane"><span class="node c" id="cl_poll">ibv_poll_cq → send CQE ✅</span></td>
+  <td class="lane"><span class="node s" id="sv_poll">ibv_poll_cq → recv CQE ✅<br>打印 "got 18 bytes"</span></td>
+  <td class="pkt"><b class="st-none">— 无报文（本机轮询）</b><br>send CQE = ⑤ACK 已收<br>= 确认边界推进，缓冲可复用</td>
+  <td class="qp"><b class="st-rts">C: RTS</b><br><b class="st-rts">S: RTS</b></td>
+  <td class="note">两端 CQE 与 ACK 的因果：数据已由硬件 DMA 写入 recv_buf</td>
+</tr>
+
+<tr class="phase"><td colspan="6">阶段 ④ 优雅断连（DREQ / DREP 报文）</td></tr>
+
+<tr>
+  <td class="time">t15</td>
+  <td class="lane"><span class="node c" id="cl_down">rdma_disconnect → destroy_qp<br>→ dereg_mr → destroy_cq → dealloc_pd → destroy_id → destroy_channel</span></td>
+  <td class="lane"><span class="node s" id="sv_down">rdma_disconnect → destroy_qp<br>→ dereg_mr → destroy_cq → dealloc_pd → destroy_id(conn_id和listen_id) → destroy_channel</span></td>
+  <td class="pkt"><span class="pkt-hit"><b>⑥ DREQ</b> <span class="dir">C → S</span></span> disconnect 发出<br>触发对端 DISCONNECTED 事件<br><span class="pkt-hit"><b>⑦ DREP</b> <span class="dir">S → C</span></span> 对端确认<br>⚠ demo 未消费 DISCONNECTED 事件</td>
+  <td class="qp"><span class="chg"><b class="st-err">C: ERR</b></span> →销毁<br><span class="chg"><b class="st-err">S: ERR</b></span> →销毁</td>
+  <td class="note">disconnect 打 QP 入 ERR（flush 未完成 WR），destroy_qp 后不复存在</td>
+</tr>
+</table>
+
+<div class="legend">
+ <b>报文编号：</b>① REQ ② REP ③ RTU（CM 建链三报文，RoCEv2 走 UDP 4791）
+ ④ SEND ⑤ ACK（IB 数据层，BTH）⑥ DREQ ⑦ DREP（CM 断链）
+ <span class="dot" style="background:#f472b6"></span>粉框 = 本行有报文收发
+ <span class="dot" style="background:#f59e0b"></span>橙框 = 本行 QP 状态迁移
+</div>
+
+<div class="panel" id="panel"><span class="close" onclick="hide()">✕</span>
+ <h3 id="pt"></h3><p id="pd"></p><pre id="pc"></pre></div>
+
+<script>
+const INFO={
+ cl_setup:{t:'rdma_create_event_channel + rdma_create_id',c:`struct rdma_event_channel *ec=rdma_create_event_channel();
+rdma_create_id(ec,&id,NULL,RDMA_PS_TCP);`,
+ d:'RDMA_PS_TCP 声明 RC 服务。cm_id 只是 CM 端点，不创建 QP 也不产生 QPN。'},
+ sv_setup:{t:'server 侧同样建 channel + id',c:'rdma_create_id(ec,&listen_id,NULL,RDMA_PS_TCP);',
+ d:'这个 id 用作监听端点 listen_id；数据连接用另一个 conn_id。'},
+ sv_bind:{t:'rdma_bind_addr',c:`struct sockaddr_in addr={.sin_family=AF_INET,.sin_port=htons(7471)};
+rdma_bind_addr(listen_id,(struct sockaddr*)&addr);`,
+ d:'≈ TCP bind()：查路由选设备 + 登记端口。'},
+ sv_listen:{t:'rdma_listen',c:'rdma_listen(listen_id,1);',
+ d:'开始监听，backlog=1，之后阻塞在 get_cm_event。'},
+ cl_resolve:{t:'rdma_resolve_addr',c:`rdma_resolve_addr(id,NULL,(struct sockaddr*)&srv,2000);`,
+ d:'src=NULL → 内核自动选源地址/设备。IP 层映射，无 CM 报文。'},
+ cl_route:{t:'rdma_resolve_route',c:`rdma_resolve_route(id,2000);`,
+ d:'解析对端 GID/路径填入 id->route；id->verbs 就绪。'},
+ cl_qp:{t:'build_qp：client 建资源',c:`pd=ibv_alloc_pd(id->verbs);
+cq=ibv_create_cq(id->verbs,16,...);
+rdma_create_qp(id,pd,&attr);  // RC
+mr=ibv_reg_mr(pd,send_buf,...,LOCAL_WRITE);`,
+ d:'QP 出生 RESET→驱动迁 INIT。QPN 和初始 PSN 在此产生——它们将作为 REQ 报文的载荷在 t7 发给 server。'},
+ cl_connect:{t:'rdma_connect → 发出 REQ 报文',c:`rdma_connect(id,NULL);
+rdma_get_cm_event(ec,&event);  // 等 ESTABLISHED`,
+ d:'REQ 报文（CM 层，RoCEv2 走 UDP 4791）携带：本端 QPN、初始 PSN、GID/路径参数、Responder Resources、可选 private_data。server 端内核用这些参数迁 S: INIT→RTR→RTS。client 自身此刻仍是 INIT。'},
+ sv_getreq:{t:'REQ 到达 → CONNECT_REQUEST 事件',c:`rdma_get_cm_event(ec,&event);
+struct rdma_cm_id *conn_id=event->id;`,
+ d:'REQ 的参数被内核保存（供 accept 迁移用）；每条连接生成全新 conn_id。listen_id 继续监听。'},
+ sv_res:{t:'server 建资源',c:`pd=ibv_alloc_pd(conn_id->verbs);
+cq=ibv_create_cq(conn_id->verbs,16,NULL,NULL,0);
+rdma_create_qp(conn_id,pd,&qp_attr);
+mr=ibv_reg_mr(pd,recv_buf,64,LOCAL_WRITE);`,
+ d:'server 的 QPN/初始 PSN 在此产生——它们将装进 REP 报文（t10 accept 时）发给 client。'},
+ sv_recv:{t:'ibv_post_recv（先于 accept）',c:`struct ibv_recv_wr rwr={.wr_id=100,...};
+ibv_post_recv(conn_id->qp,&rwr,&bad);`,
+ d:'INIT 态允许 post_recv。若不预置，对端 SEND 到达时 recv 队列为空 → 硬件回 RNR NAK。'},
+ sv_accept:{t:'rdma_accept → 发出 REP + RTU（4 次状态迁移）',c:'rdma_accept(conn_id,NULL);',
+ d:'严格顺序：① S: INIT→RTR（参数来自REQ）→ ② S: RTR→RTS → 发 REP（含 S 的 QPN/初始PSN/RNR Retry/ACK Delay，触发 C: INIT→RTR）→ 发 RTU（就绪宣告，触发 C: RTR→RTS + ESTABLISHED）。S 的 RTS 严格早于 C 的 RTS——client 迁 RTR 的参数只能由 REP 携带。'},
+ sv_ack:{t:'rdma_ack_cm_event',c:'rdma_ack_cm_event(event);',
+ d:'每个 CM 事件必须 ack。REP 的 CM 层可靠性由 client 自动回 ACK（内含于 CM 可靠流协议）。'},
+ cl_send:{t:'ibv_post_send → 发出 SEND 数据报文',c:`struct ibv_send_wr swr={.wr_id=1,.opcode=IBV_WR_SEND,.sg_list=&sge,.num_sge=1};
+ibv_post_send(qp,&swr,&bad);`,
+ d:'IB 传输层报文：BTH opcode=0x04（RC Send Only）、QPN=S 的 QPN（来自 REP）、PSN=C 的初始 PSN 起步、payload 18 字节、AckReq=1。抓包验证点（D8）。'},
+ cl_poll:{t:'ibv_poll_cq（send 侧）',c:`while(ibv_poll_cq(cq,1,&wc)==0);
+if(wc.status!=IBV_WC_SUCCESS) die(...);`,
+ d:'send CQE 由对端 ACK 触发 = 确认边界推进，WR 缓冲可复用。'},
+ sv_poll:{t:'ibv_poll_cq（recv 侧）',c:`while(ibv_poll_cq(cq,1,&wc)==0);
+printf("got %u bytes: %s\\n",wc.byte_len,recv_buf);`,
+ d:'recv CQE 同样由 ACK 链路触发（硬件先收数据、自动回 ACK、写 CQE）；byte_len=18。'},
+ cl_down:{t:'rdma_disconnect → 发出 DREQ 报文',c:`rdma_disconnect(id) → rdma_destroy_qp(id)
+→ ibv_dereg_mr(mr) → ibv_destroy_cq(cq) → ibv_dealloc_pd(pd)
+→ rdma_destroy_id(id) → rdma_destroy_event_channel(ec);`,
+ d:'DREQ 触发对端 DISCONNECTED 事件；对端回 DREP 确认。QP 入 ERR（未完成 WR flush 成 WC_ERR）。'},
+ sv_down:{t:'server 逆序收尾',c:`rdma_disconnect(conn_id) → ... 
+但 rdma_destroy_id 要调两次：conn_id 和 listen_id`,
+ d:'⚠ 改进点：未消费 DISCONNECTED 事件、未处理多连接。面试主动指出更显深度。'},
+};
+function show(id,ev){
+ document.querySelectorAll('.node').forEach(n=>n.classList.remove('active'));
+ document.getElementById(id).classList.add('active');
+ const i=INFO[id];
+ document.getElementById('pt').textContent=i.t;
+ document.getElementById('pd').textContent=i.d;
+ document.getElementById('pc').textContent=i.c;
+ document.getElementById('panel').style.display='block';
+ if(ev) ev.stopPropagation();
+}
+function hide(){document.getElementById('panel').style.display='none';
+ document.querySelectorAll('.node').forEach(n=>n.classList.remove('active'));}
+Object.keys(INFO).forEach(id=>{
+ const el=document.getElementById(id);
+ if(el) el.onclick=e=>show(id,e);
+});
+document.body.addEventListener('click',e=>{
+ if(!e.target.closest('.panel')&&!e.target.closest('.node')) hide();
+});
+</script>
+</body>
+</html>

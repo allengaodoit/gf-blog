@@ -30,9 +30,11 @@ mermaid: true
 
 
 
+<a href="/gf-blog/html/high-perf-network/rdma/code1-echo/pro_analysis.html" target="_blank" rel="noopener" 
+   style="display:inline-block; padding:8px 16px; background:#3dc8c0; color:#fff; border-radius:6px; text-decoration:none; margin:10px 0;">
+   🔗 查看client和server交互流程图</a>
+
 ### 代码流程示意：
-
-
 
 ###  echo 代码简介：
 
