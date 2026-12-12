@@ -2,7 +2,7 @@
 title: "QP状态转移"
 description: "QP状态转移解释"
 date: 2026-01-15
-lastmod: 2026-01-15
+lastmod: 2026-12-12
 draft: false
 summary: "QP状态转移解释"
 categories: ["高性能网络"]

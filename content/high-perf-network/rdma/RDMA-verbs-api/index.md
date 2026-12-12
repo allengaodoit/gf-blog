@@ -2,7 +2,7 @@
 title: "RDMA代码-verbs api相关概念"
 description: "verbs api相关概念对象及关系"
 date: 2026-01-15
-lastmod: 2026-01-15
+lastmod: 2026-12-12
 draft: false
 summary: "verbs api相关概念对象及关系"
 categories: ["高性能网络"]

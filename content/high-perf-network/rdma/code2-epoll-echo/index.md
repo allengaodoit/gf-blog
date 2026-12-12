@@ -2,7 +2,7 @@
 title: "代码实践2：epoll版本echo"
 description: "基于 rdma_cm 和 epoll 的 RDMA echo 客户端实现"
 date: 2026-01-15
-lastmod: 2026-01-15
+lastmod: 2026-12-12
 draft: false
 summary: "用 200 行 C 实现 RDMA epoll 客户端"
 categories: ["高性能网络"]
@@ -27,7 +27,7 @@ mermaid: true
 
 ###  echo 代码简介：
 
-产生一个receiver(也做server)和一个sender(也做client)，client连接server后用post_send将数据发送给server。该版本改为了epoll的版本。
+产生一个receiver(也做server)和一个sender(也做client)，client连接server后用post_send将数据发送给server。该版本改为了epoll的版本。 
 
 ### 代码：
 

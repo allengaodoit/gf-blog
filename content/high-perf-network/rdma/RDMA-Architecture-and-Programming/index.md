@@ -2,7 +2,7 @@
 title: "RDMA架构及编程概述"
 description: "RDMA架构及编程概述"
 date: 2026-01-15
-lastmod: 2026-01-15
+lastmod: 2026-12-12
 draft: false
 summary: "RDMA架构及编程概述"
 categories: ["高性能网络"]

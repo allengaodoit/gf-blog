@@ -2,7 +2,7 @@
 title: "RDMA流程解析"
 description: "RDMA流程解析"
 date: 2026-01-15
-lastmod: 2026-01-15
+lastmod: 2026-12-12
 draft: false
 summary: "RDMA流程解析"
 categories: ["高性能网络"]

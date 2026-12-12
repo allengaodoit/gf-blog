@@ -7,7 +7,7 @@ cover:
   relative: true               # Page Bundle 图片时设 true
 description: "基于 rdma_cm 和 epoll 的 RDMA echo 客户端实现"
 date: 2026-01-15
-lastmod: 2026-01-15
+lastmod: 2026-12-12
 draft: false
 summary: "用 200 行 C 实现 RDMA epoll 客户端"
 categories: ["高性能网络"]
