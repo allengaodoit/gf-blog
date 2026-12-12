@@ -1,0 +1,16 @@
+#!/bin/sh
+git diff --cached --name-status | grep "\.md$" | while read status file; do
+  if [[ "$file" == content/* && "$file" != *_index.md ]]; then
+    if [ "$status" == "A" ]; then
+      sed -i "s/^date:.*$/date: $(date '+%Y-%m-%d')/" "$file"
+      sed -i "s/^lastmod:.*$/lastmod: $(date '+%Y-%m-%d')/" "$file"
+    elif [ "$status" == "M" ]; then
+      sed -i "s/^lastmod:.*$/lastmod: $(date '+%Y-%m-%d')/" "$file"
+    fi
+    git add "$file"
+    echo "✅ date/lastmod updated: $file"
+  fi
+done
+EOF
+
+chmod +x .git/hooks/pre-commit
