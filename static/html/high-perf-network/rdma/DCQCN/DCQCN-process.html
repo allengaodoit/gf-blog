@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DCQCN 关键节点流程图</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card-congestion: #7f1d1d;
+    --card-switch:     #92400e;
+    --card-receiver:   #1e40af;
+    --card-sender:     #065f46;
+    --card-pfc:        #581c87;
+    --card-risk:       #991b1b;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --lab: #fbbf24;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    font-family: "PingFang SC", "Microsoft YaHei", -apple-system, sans-serif;
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    padding: 40px 16px;
+  }
+  .flow { max-width: 720px; width: 100%; }
+
+  .step {
+    position: relative;
+    border-radius: 12px;
+    padding: 18px 20px 16px;
+    margin-bottom: 0;
+    box-shadow: 0 4px 14px rgba(0,0,0,.35);
+    border-left: 6px solid rgba(255,255,255,.35);
+  }
+  .step h3 { font-size: 17px; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+  .step p  { font-size: 14px; color: rgba(255,255,255,.85); line-height: 1.6; }
+  .step .tag {
+    display: inline-block;
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(255,255,255,.18);
+    margin-left: 4px;
+    vertical-align: middle;
+  }
+  .step .lab {
+    margin-top: 8px;
+    font-size: 13px;
+    color: var(--lab);
+  }
+  .step .lab::before { content: "🧪 "; }
+
+  /* 各阶段配色 */
+  .c-congestion { background: linear-gradient(135deg, var(--card-congestion), #a21caf33); }
+  .c-switch     { background: linear-gradient(135deg, var(--card-switch), #d9770633); }
+  .c-receiver   { background: linear-gradient(135deg, var(--card-receiver), #3b82f633); }
+  .c-sender     { background: linear-gradient(135deg, var(--card-sender), #10b98133); }
+  .c-pfc        { background: linear-gradient(135deg, var(--card-pfc), #a855f733); }
+  .c-risk       { background: linear-gradient(135deg, var(--card-risk), #ef444433); border: 2px dashed #f87171; }
+
+  /* 箭头连接线 */
+  .arrow {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 4px 0;
+    color: var(--muted);
+  }
+  .arrow .cond {
+    font-size: 12.5px;
+    color: #cbd5e1;
+    background: rgba(148,163,184,.12);
+    padding: 3px 12px;
+    border-radius: 999px;
+    margin-bottom: 2px;
+  }
+  .arrow .line {
+    width: 2px; height: 18px;
+    background: var(--muted);
+    position: relative;
+  }
+  .arrow .line::after {
+    content: "";
+    position: absolute;
+    bottom: -1px; left: 50%;
+    transform: translateX(-50%);
+    border: 6px solid transparent;
+    border-top-color: var(--muted);
+  }
+
+  /* 徽章编号 */
+  .num {
+    min-width: 26px; height: 26px;
+    border-radius: 50%;
+    background: rgba(255,255,255,.25);
+    display: inline-flex;
+    align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 700;
+  }
+
+  .legend {
+    margin-top: 28px;
+    font-size: 12.5px;
+    color: var(--muted);
+    text-align: center;
+    line-height: 1.8;
+  }
+</style>
+</head>
+<body>
+<div class="flow">
+
+  <div class="step c-congestion">
+    <h3><span class="num">1</span>拥塞发生 <span class="tag">incast 多打一</span></h3>
+    <p>多台发送端同时向一个接收端打流量，交换机出端口队列堆积。</p>
+  </div>
+  <div class="arrow"><span class="cond">队列长度 &gt; ECN Kmin</span><div class="line"></div></div>
+
+  <div class="step c-switch">
+    <h3><span class="num">2</span>交换机 ECN 标记 <span class="tag">ToS 低 2bit：ECT → CE</span></h3>
+    <p>超过 Kmin 按概率标记，达到 Kmax 后 100% 标记。</p>
+    <div class="lab">本实验已抓包复现</div>
+  </div>
+  <div class="arrow"><span class="cond">携带 CE 标记的 RoCEv2 包（UDP 4791）</span><div class="line"></div></div>
+
+  <div class="step c-receiver">
+    <h3><span class="num">3</span>接收端 RP 生成 CNP <span class="tag">BTH opcode 0x81</span></h3>
+    <p>Reaction Point（接收网卡）收到 CE 包后生成拥塞通知包，50µs 聚合窗口内最多回 1 个 CNP。</p>
+    <div class="lab">纯硬件行为，soft-RoCE（rxe）由内核软件模拟</div>
+  </div>
+  <div class="arrow"><span class="cond">CNP 反馈至发送端</span><div class="line"></div></div>
+
+  <div class="step c-sender">
+    <h3><span class="num">4</span>发送端 NP 降速 <span class="tag">Rc = Ra × (1 − α/2)</span></h3>
+    <p>Notification Point（发送网卡）收到 CNP 后降低发送速率，α 为 EWMA 权重，首次降速 50%。</p>
+    <div class="lab">网卡硬件执行，CPU 不感知</div>
+  </div>
+  <div class="arrow"><span class="cond">Rc 定时器到期 且 CNP 停止到达 → 加性恢复（+δ，再 +β 直至 R_hi）</span><div class="line"></div></div>
+
+  <div class="step c-sender" style="opacity:.92">
+    <h3><span class="num">5</span>逐步恢复速率</h3>
+    <p>快恢复阶段加性增长，超时后进入慢恢复，最终回到最高速率。</p>
+  </div>
+  <div class="arrow"><span class="cond">若降速速度跟不上、队列逼近溢出</span><div class="line"></div></div>
+
+  <div class="step c-pfc">
+    <h3><span class="num">6</span>PFC 反压兜底 <span class="tag">XOFF pause</span></h3>
+    <p>上游端口按优先级收到 pause 帧后暂停发送，保证零丢包——最后一道防线，不是主角。</p>
+    <div class="lab">与 DCQCN 分层配合：DCQCN 争取不溢出，PFC 保证到了也不丢</div>
+  </div>
+  <div class="arrow"><span class="cond">无剔除机制 + 静默丢帧等原因</span><div class="line"></div></div>
+
+  <div class="step c-risk">
+    <h3><span class="num">7</span>⚠️ 风险：PFC 死锁 / 反压风暴</h3>
+    <p>环形依赖下的死锁可能让整个 fabric 瘫痪，需要 watchdog / 帧剔除等机制防护。</p>
+  </div>
+
+  <div class="legend">
+    🧪 = 本实验验证过的节点 ｜ RP = Reaction Point（接收端） ｜ NP = Notification Point（发送端）
+  </div>
+</div>
+</body>
+</html>

@@ -8,7 +8,7 @@ summary: "RDMA的RC服务相关包和头部"
 categories: ["高性能网络"]
 tags: ["RDMA", "Linux", "epoll", "C"]
 series: ["rdma系列"]
-series_order: 9
+series_order: 10
 weight: 10
 showTableOfContents: true
 showReadingTime: true
