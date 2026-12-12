@@ -2,7 +2,7 @@
 title: "RDMA相关头和报文概览(RC)"
 description: "抓取了RDMA的RC服务相关包"
 date: 2026-12-12
-lastmod: 2026-12-12
+lastmod: 2026-12-13
 draft: false
 summary: "RDMA的RC服务相关包和头部"
 categories: ["高性能网络"]
@@ -54,7 +54,7 @@ mermaid: true
 
 #### (2) RETH (RDMA Extension Transport Header):
 
-RETH（RDMA Extended Transport Header）是‌**RDMA 扩展传输头，用于 RDMA Read/Write 操作中携带远端内存地址、访问密钥和数据长度**‌，让接收端网卡直接执行 DMA 读写。‌‌共16B：
+RETH（RDMA Extended Transport Header）是‌**RDMA 扩展传输头，用于 RDMA Read/Write 操作中携带远端内存地址、访问密钥和数据长度**‌，让接收端网卡直接执行 DMA 读写。‌‌ 共16B：
 
 | 字段                      | 长度 | 含义                                          |
 | ------------------------- | ---- | --------------------------------------------- |

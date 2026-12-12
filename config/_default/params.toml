@@ -82,7 +82,7 @@ forgejoDefaultServer = "https://codeberg.org"
   showViews = false
   showLikes = false
   showDateOnlyInArticle = false
-  showDateUpdated = false
+  showDateUpdated = true
   showAuthor = true
   showComments = true
   # showAuthorBottom = false
@@ -112,6 +112,7 @@ forgejoDefaultServer = "https://codeberg.org"
   showAuthorsBadges = false
   showWordCount = true
   # sharingLinks = [ "linkedin", "twitter", "bluesky", "mastodon", "reddit", "pinterest", "facebook", "email", "whatsapp", "telegram", "line"]
+  # sharingLinks = []
   showZenMode = false
   # externalLinkForceNewTab = false # disable to allow external links in the same tab (defaults to true)
 
