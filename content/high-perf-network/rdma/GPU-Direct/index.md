@@ -1,10 +1,10 @@
 ---
-title: "GPU Direct和NCCL"
-description: "介绍 GPU Direct和NCCL"
+title: "GPU Direct"
+description: "介绍 GPU Direct"
 date: 2026-12-15
 lastmod: 2026-12-15
 draft: false
-summary: "介绍 GPU Direct和NCCL"
+summary: "介绍 GPU Direct"
 categories: ["高性能网络"]
 tags: ["RDMA", "Linux", "epoll", "C"]
 series: ["rdma系列"]
@@ -168,7 +168,7 @@ mermaid: true
 
 最好的情况是有GPU+RDMA网卡，但我只有一台带GPU的笔记本电脑，因此用另一个实验来学习下GPU直接访问。
 
-### CUDA P2P / 零拷贝 vs 中转拷贝
+### (1) CUDA P2P / 零拷贝 vs 中转拷贝
 
 ```
 实验设计（单卡）：
@@ -236,7 +236,7 @@ int main() {
 {{< /details >}}
 ```
 
-实验结果：
+#### 实验结果：
 
 ![image-20261214184206827](assets/image-20261214184206827.png)
 
@@ -251,7 +251,7 @@ pageable慢的原因：
 
 
 
-不同内存大小的实验：
+### (2) 不同内存大小的拷贝实验：
 
 ```
 {{< details "点击展开 RDMA epoll 客户端完整代码" >}}
@@ -311,7 +311,7 @@ float bench_h2d(size_t nbytes, bool pinned, int total_ms_target) {
 int main() {
     size_t sizes[] = {
         1ull << 10, 4ull << 10, 16ull << 10, 64ull << 10, 256ull << 10,
-        1ull << 20, 4ull << 20, 16ull << 20, 64ull << 20, 256ull << 20
+        1ull << 20, 4ull << 20, 8ull << 20, 16ull << 20, 64ull << 20, 256ull << 20
     };
     const int NSIZES = sizeof(sizes) / sizeof(sizes[0]);
 
@@ -334,7 +334,73 @@ int main() {
     }
     return 0;
 }
+
 {{< /details >}}
 ```
 
+#### 实验结果：
+
 ![image-20261214185628903](assets/image-20261214185628903.png)
+
+![image-20261215162332242](assets/image-20261215162332242.png)
+
+#### 结果分析：
+
+| 阶段         | 范围      | 特征                     | 主导因素                                                     |
+| ------------ | --------- | ------------------------ | ------------------------------------------------------------ |
+| **延迟主导** | ≤64KB     | 带宽极低且与内存类型无关 | 每次 cudaMemcpy 的**固定开销**（~几 µs：驱动调用、命令提交、PCIe TLP 协议） |
+| **过渡区**   | 256KB–4MB | 两条曲线开始分离         | 固定开销被摊薄，传输本身开始主导                             |
+| **带宽主导** | ≥16MB     | 稳定到各自平台值         | 内存访问路径的真实带宽上限                                   |
+
+pageable的方式在1MB和4MB时出现了一个鼓包，也就是大于最终256MB时的稳定速率。这和CPU 的三级缓存有关。
+
+pageable H2D的实际路径：
+
+```
+pageable 内存 --① CPU memcpy--> 驱动 staging buffer --② DMA--> GPU
+                (这块是 pinned)
+```
+
+第①段 CPU 拷贝的吞吐**不是常数**，取决于数据流经的层级：
+
+| 数据规模  | CPU memcpy 路径                              | 速度                                 |
+| --------- | -------------------------------------------- | ------------------------------------ |
+| ~KB 级    | 源和目的全在 L1/L2                           | 极快（数十 GB/s），但被固定延迟掩盖  |
+| **1–4MB** | 源在 LLC 内，staging buffer 也常驻 LLC       | **缓存带宽拷贝，可达 11GB/s** ← 鼓包 |
+| ≥16MB     | 源从 DRAM 流式读，staging 写穿 LLC 直落 DRAM | 跌回 DRAM 带宽 ~10 GB/s              |
+
+**驱动内部的 staging buffer 是常驻 pinned 的固定区域，会被反复读写，热度很高，基本驻留在 LLC 里**。当你的源数据（1–4MB）也能塞进 LLC时，CPU 拷贝段跑出了超过 DRAM 的速度。
+
+到 16MB 时源数据总量超过 LLC，每次迭代都从 DRAM 冷读，写 staging 也要竞争 LLC 空间 → CPU 段跌回 ~10 GB/s → 整体被拖到平台值。
+
+查看L3缓存的大小：
+
+![image-20261215161505995](assets/image-20261215161505995.png)
+
+
+
+## 3.路径比较：
+
+```
+传统 TCP 路径：
+  网卡 --DMA--> 主机内存内核缓冲区 --CPU copy--> 用户缓冲区     ← CPU 参与拷贝
+
+RDMA 路径（写主机内存）：
+  网卡 --DMA--> 用户缓冲区（主机 DRAM）                        ← 绕过的是 CPU/内核拷贝
+                                    数据仍然落在主机内存里！
+
+GPUDirect RDMA 路径（写显存）：
+  网卡 --DMA--> 显存                                          ← 这才绕过了主机 DRAM 本体
+```
+
+注意RDMA和 GPU Direct RDMA之间的区别：
+
+| 维度            | 普通 RDMA                               | GPUDirect RDMA                                               |
+| --------------- | --------------------------------------- | ------------------------------------------------------------ |
+| 数据落点        | 主机 DRAM                               | **显存**                                                     |
+| 到 GPU 的总路径 | 网络 + PCIe × 2（两跳）                 | 网络 + PCIe × 1（一跳）                                      |
+| pin的是什么内存 | host DRAM 物理页（禁止内核换出）        | **GPU 页表映射**（禁止 CUDA 回收/迁移这段显存）              |
+| CPU 参与        | 零拷贝但数据要中转                      | 完全零拷贝零中转                                             |
+| 典型用途        | 通用低延迟通信、存储（NVMe-oF）、数据库 | **GPU 集群分布式训练**（NCCL 底层就是它）、GPU 存储（GPU 侧数据直接收发） |
+| 框架支持        | DPDK、SPDK、Kernel bypass 应用          | NCCL、TensorFlow/PyTorch 分布式、Mellanox ONES               |
+| 使用门槛        | verbs 编程                              | verbs + CUDA 生态 + 硬件兼容性检查                           |

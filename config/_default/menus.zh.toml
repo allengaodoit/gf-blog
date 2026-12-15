@@ -23,6 +23,12 @@
   weight = 20
 
 [[main]]
+  name = "网络设备驱动"
+  pageRef = "net-dev-driver"
+  identifier = "net-dev-driver"
+  weight = 21					# 数字越小越靠左
+
+[[main]]
   name = "关于"
   pageRef = "about"
   weight = 20
