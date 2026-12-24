@@ -2,7 +2,7 @@
 title: "QP状态转移"
 description: "QP状态转移解释"
 date: 2026-01-15
-lastmod: 2026-12-12
+lastmod: 2026-12-24
 draft: false
 summary: "QP状态转移解释"
 categories: ["高性能网络"]
@@ -30,9 +30,11 @@ mermaid: false
 
 ![img](pic1.png)
 
-四个状态转移：
+<a href="/gf-blog/html/high-perf-network/rdma/QP-state-trans/state-trans.html" target="_blank" rel="noopener" 
+   style="display:inline-block; padding:8px 16px; background:#3dc8c0; color:#fff; border-radius:6px; text-decoration:none; margin:10px 0;">
+   🔗 QP状态转移图速记</a>
 
-RESET -> INIT -> RTR -> RTS
+![image-20261218180628647](assets/image-20261218180628647.png)
 
 
 

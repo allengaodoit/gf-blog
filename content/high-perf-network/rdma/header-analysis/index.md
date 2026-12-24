@@ -2,13 +2,13 @@
 title: "RDMA相关头和报文概览(RC)"
 description: "抓取了RDMA的RC服务相关包"
 date: 2026-12-12
-lastmod: 2026-12-13
+lastmod: 2026-12-24
 draft: false
 summary: "RDMA的RC服务相关包和头部"
 categories: ["高性能网络"]
 tags: ["RDMA", "Linux", "epoll", "C"]
 series: ["rdma系列"]
-series_order: 10
+series_order: 12
 weight: 10
 showTableOfContents: true
 showReadingTime: true

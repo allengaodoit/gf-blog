@@ -1,14 +1,14 @@
 ---
-title: "GPU Direct"
-description: "介绍 GPU Direct"
+title: "GPU Direct RDMA"
+description: "介绍 GPU Direct RDMA"
 date: 2026-12-15
 lastmod: 2026-12-15
 draft: false
-summary: "介绍 GPU Direct"
+summary: "介绍 GPU Direct RDMA"
 categories: ["高性能网络"]
 tags: ["RDMA", "Linux", "epoll", "C"]
 series: ["rdma系列"]
-series_order: 12
+series_order: 14
 weight: 10
 showTableOfContents: true
 showReadingTime: true
@@ -182,7 +182,7 @@ mermaid: true
 | `cudaMemcpy` vs 零拷贝访问      | Unified Memory / `cudaMallocManaged` | **绕过拷贝 = 绕过中转**                       |
 | 拷贝时 CPU 占用对比             | 任务管理器 + nsys                    | **数据面 CPU 开销对比**                       |
 
-
+#### 实验代码：
 
 ```c
 {{< details "点击展开 RDMA epoll 客户端完整代码" >}}
@@ -252,6 +252,8 @@ pageable慢的原因：
 
 
 ### (2) 不同内存大小的拷贝实验：
+
+#### 实验代码：
 
 ```
 {{< details "点击展开 RDMA epoll 客户端完整代码" >}}
@@ -379,7 +381,7 @@ pageable 内存 --① CPU memcpy--> 驱动 staging buffer --② DMA--> GPU
 
 
 
-## 3.路径比较：
+## 3.RDMA和GPU Direct RDMA：
 
 ```
 传统 TCP 路径：

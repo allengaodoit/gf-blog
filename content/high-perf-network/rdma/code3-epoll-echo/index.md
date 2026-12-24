@@ -1,5 +1,5 @@
 ---
-title: "代码实践2：epoll版本echo"
+title: "代码实践3：epoll版本echo"
 description: "基于 rdma_cm 和 epoll 的 RDMA echo 客户端实现"
 date: 2026-01-15
 lastmod: 2026-12-12
@@ -8,7 +8,7 @@ summary: "用 200 行 C 实现 RDMA epoll 客户端"
 categories: ["高性能网络"]
 tags: ["RDMA", "Linux", "epoll", "C"]
 series: ["rdma系列"]
-series_order: 9
+series_order: 11
 weight: 10
 showTableOfContents: true
 showReadingTime: true

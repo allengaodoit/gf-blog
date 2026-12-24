@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QP 状态转移图 — 参数分类详解版</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #1a1d24; color: #e0e0e0;
+    padding: 24px; display: flex; flex-direction: column; align-items: center;
+  }
+  .canvas { max-width: 980px; width: 100%; }
+  .title { text-align: center; font-size: 22px; font-weight: 700; color: #fff; }
+  .subtitle { text-align: center; font-size: 13px; color: #8a93a5; margin: 6px 0 20px; }
+
+  .diagram { background: #22262f; border: 1px solid #333a47; border-radius: 12px; padding: 24px 28px; }
+
+  .step-row { display: flex; gap: 16px; align-items: stretch; }
+  .state-col { width: 150px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; }
+  .state {
+    width: 100%; text-align: center; padding: 10px 12px;
+    border-radius: 10px; border: 2px solid; font-weight: 700; font-size: 15px;
+  }
+  .state small { display: block; font-size: 11px; font-weight: 400; color: #aab3c4; margin-top: 2px; }
+  .s-reset { background: #2a2a2e; border-color: #6b7487; color: #cfd6e2; }
+  .s-init  { background: #243447; border-color: #3d5a80; color: #7ec8ff; }
+  .s-rtr   { background: #2b2a1f; border-color: #8a7a2e; color: #ffd968; }
+  .s-rts   { background: #2a1f2e; border-color: #7a4a8a; color: #d59bff; }
+  .s-sqd   { background: #1f2e28; border-color: #3e8a6b; color: #6ee7b7; }
+  .s-sqerr { background: #331f1f; border-color: #a05252; color: #ff9b9b; }
+  .s-err   { background: #33201f; border-color: #a05252; color: #ff9b9b; }
+
+  .params {
+    flex: 1; background: #1c2028; border: 1px solid #3a4150; border-radius: 8px;
+    padding: 10px 14px; font-size: 12.5px; line-height: 1.8; margin-bottom: 8px;
+  }
+  .params .h { font-size: 13px; font-weight: 700; color: #b9a0e8; margin-bottom: 4px; }
+  .params .inline-note { color: #8a93a5; font-size: 12px; }
+
+  .cat {
+    display: inline-block; font-size: 11px; font-weight: 700;
+    padding: 1px 8px; border-radius: 10px; margin: 6px 0 3px;
+  }
+  .cat-addr   { background: #24485a; color: #7ec8ff; }
+  .cat-attr   { background: #3d3a2a; color: #ffd968; }
+  .cat-rel    { background: #3a2a2a; color: #ff9b9b; }
+  .cat-perm   { background: #2a3a2e; color: #6ee7b7; }
+  .cat-atomic { background: #332a44; color: #d59bff; }
+
+  .params code {
+    background: #2a3040; color: #8fd3ff; padding: 0 5px; border-radius: 4px;
+    font-family: Consolas, monospace; font-size: 11.5px;
+  }
+  .params .why { color: #8a93a5; }
+  .params .must { color: #ffb84d; font-weight: 600; }
+
+  .down-arrow {
+    width: 150px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center;
+    color: #b06ac0; font-size: 12px; padding: 4px 0 8px;
+  }
+  .down-arrow .bar { width: 3px; flex: 1; min-height: 22px; background: #b06ac0; position: relative; }
+  .down-arrow .bar::after {
+    content: "▼"; position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%);
+    color: #b06ac0; font-size: 14px; font-weight: 700;
+  }
+  .down-arrow .lbl { margin-bottom: 4px; }
+
+  .group-title {
+    margin: 20px 0 8px; font-size: 13px; font-weight: 700;
+    color: #8a93a5; border-bottom: 1px solid #333a47; padding-bottom: 4px;
+  }
+
+  /* 旁路子图 */
+  .subgraph { display: flex; flex-direction: column; gap: 6px; }
+  .sub-row { display: flex; align-items: stretch; gap: 0; }
+  .node {
+    width: 170px; flex-shrink: 0; text-align: center; padding: 9px 10px;
+    border-radius: 10px; border: 2px solid; font-weight: 700; font-size: 14px;
+    align-self: flex-start;
+  }
+  .node small { display: block; font-size: 10.5px; font-weight: 400; color: #aab3c4; margin-top: 2px; }
+  .trans { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 0 8px 0 8px; }
+  .trans .reason { font-size: 12px; color: #c9d4e5; margin-bottom: 3px; padding-left: 4px; }
+  .trans .reason code {
+    background: #2a3040; color: #8fd3ff; padding: 0 4px; border-radius: 4px;
+    font-family: Consolas, monospace; font-size: 11px;
+  }
+  /* 向右箭头 */
+  .trans .line { height: 3px; background: #b06ac0; position: relative; margin-right: 6px; }
+  .trans .line::after {
+    content: "▶"; position: absolute; right: -6px; top: -8px; color: #b06ac0; font-size: 13px;
+  }
+  /* 向左箭头（回跳） */
+  .trans .line.left { background: #3e8a6b; margin-right: 0; margin-left: 6px; }
+  .trans .line.left::after {
+    content: "◀"; position: absolute; left: -6px; top: -8px; right: auto;
+    color: #3e8a6b; font-size: 13px;
+  }
+  .trans .reason.left { color: #6ee7b7; text-align: right; padding-right: 4px; padding-left: 0; }
+
+  .legend { margin-top: 18px; display: flex; gap: 14px; justify-content: center; font-size: 12px; color: #aab3c4; flex-wrap: wrap; }
+  .legend .chip { display: flex; align-items: center; gap: 6px; }
+  .chip .dot { width: 10px; height: 10px; border-radius: 3px; }
+  .chip .solid { border-top: 3px solid #b06ac0; width: 22px; }
+  .chip .solidg { border-top: 3px solid #3e8a6b; width: 22px; }
+  .legend .series { width: 100%; text-align: center; color: #6b7487; margin-top: 4px; }
+
+  .callout {
+    margin-top: 16px; background: #1f2937; border-left: 4px solid #3d5a80;
+    border-radius: 6px; padding: 12px 16px; font-size: 13px; line-height: 1.9; color: #c9d4e5;
+    width: 100%;
+  }
+  .callout b { color: #7ec8ff; }
+  .mnemonic {
+    margin-top: 12px; background: #2a2333; border: 1px solid #7a4a8a; border-radius: 8px;
+    padding: 10px 16px; font-size: 14px; font-weight: 700; color: #d59bff;
+    text-align: center; letter-spacing: 1px;
+  }
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="title">QP 状态转移图 — 参数分类详解版</div>
+  <div class="subtitle">主链路 RESET → INIT → RTR → RTS · 参数按「属性 / 地址 / 可靠传输 / 权限 / 原子操作」分类</div>
+
+  <div class="diagram">
+    <div class="step-row">
+      <div class="state-col">
+        <div class="state s-reset">RESET<small>刚创建，任何信息都没有</small></div>
+      </div>
+      <div class="params">
+        <span class="inline-note">此态不处理任何 WR，唯一出路：modify 到 INIT。</span>
+      </div>
+    </div>
+
+    <div class="step-row">
+      <div class="state-col">
+        <div class="down-arrow"><span class="lbl">modify_qp</span><div class="bar"></div></div>
+      </div>
+      <div class="params">
+        <div class="h">RESET → INIT：配置本端</div>
+
+        <span class="cat cat-attr">基本属性</span><br>
+        <span class="must">port_num</span>（<code>1</code>，rxe 就是 rxe0 对应端口）——QP 绑定到哪个端口<br>
+        <span class="must">pkey_index</span>（<code>0</code>）——分区键索引，RoCE/rxe 固定用 0
+
+        <br><span class="cat cat-perm">权限</span><br>
+        <span class="must">access_flags</span>（<code>RECV</code> 必有；<b>任何会写入本端 MR 的操作——Recv、RDMA Read 落地——都要求 <code>LOCAL_WRITE</code></b>）
+      </div>
+    </div>
+
+    <div class="step-row">
+      <div class="state-col">
+        <div class="state s-init">INIT<small>可收 Recv WR，还不能通信</small></div>
+      </div>
+    </div>
+
+    <div class="step-row">
+      <div class="state-col">
+        <div class="down-arrow"><span class="lbl">modify_qp</span><div class="bar"></div></div>
+      </div>
+      <div class="params">
+        <div class="h">INIT → RTR：配置对端"往哪收"</div>
+
+        <span class="cat cat-addr">地址 / 寻址</span><br>
+        <span class="must">dest_qp_num</span>（对端 QP 号，须先<b>带外交换</b>）<br>
+        <span class="must">ah_attr</span>：RoCE 关键是 <code>dgid</code>（对端 GID，从 IP 生成）+ <code>sgid_index</code> / <code>hop_limit</code><br>
+        <span class="must">path_mtu</span>（<code>IBV_MTU_1024</code> 常见）——路径 MTU，决定包分片大小
+
+        <br><span class="cat cat-rel">可靠传输（接收侧）</span><br>
+        <span class="must">rq_psn</span>（对端起始 PSN，<code>0</code> 常见）——接收序号起点，防乱序/丢包<br>
+        <span class="must">min_rnr_timer</span>（<code>12</code> ≈ 0.64ms）——对端 RNR（Recv 队列空）时，我等多久再重发
+
+        <br><span class="cat cat-atomic">原子操作</span><br>
+        <span class="must">max_dest_rd_atomic</span>（常见 <code>1</code>，依设备/驱动而异）——我方允许对端发起的 RDMA Read/Atomic 并发深度
+      </div>
+    </div>
+
+    <div class="step-row">
+      <div class="state-col">
+        <div class="state s-rtr">RTR<small>可接收远端数据，不能发</small></div>
+      </div>
+    </div>
+
+    <div class="step-row">
+      <div class="state-col">
+        <div class="down-arrow"><span class="lbl">modify_qp</span><div class="bar"></div></div>
+      </div>
+      <div class="params">
+        <div class="h">RTR → RTS：配置本端"怎么发"</div>
+
+        <span class="cat cat-rel">可靠传输（发送侧）</span><br>
+        <span class="must">sq_psn</span>（本端发送起始 PSN，须与对端 <code>rq_psn</code> 对齐）<br>
+        <span class="must">timeout</span>（ACK 超时，<code>14</code> ≈ 1ms，常见 12~18）——等对端 ACK 的时长，超时触发重传<br>
+        <span class="must">retry_cnt</span>（<code>3~7</code>）——超时重传次数，耗尽 → ERR<br>
+        <span class="must">rnr_retry</span>（<code>3</code>；<code>7</code> = 无限）——对端 RNR 时的重试次数，耗尽 → ERR
+
+        <br><span class="cat cat-atomic">原子操作</span><br>
+        <span class="must">max_rd_atomic</span>——本端可发起的 RDMA Read/Atomic 并发深度（≤对端 max_dest_rd_atomic）
+      </div>
+    </div>
+
+    <div class="step-row">
+      <div class="state-col">
+        <div class="state s-rts">RTS<small>正常工作，可收可发</small></div>
+      </div>
+      <div class="params">
+        <span class="inline-note">此时才能 <code>ibv_post_send()</code>。建连完成，perftest 开始跑测试。</span>
+      </div>
+    </div>
+
+    <!-- ============ 旁路子图 ============ -->
+    <div class="group-title">发送队列专用路径（仅从 RTS 出发）</div>
+    <div class="subgraph">
+      <!-- SQD → RTS 回跳：RTS 在左，箭头向左 -->
+      <div class="sub-row">
+        <div class="node s-rts">RTS</div>
+        <div class="trans">
+          <div class="reason left">◂ 排空完成后 modify 回，可继续发送</div>
+          <div class="line left"></div>
+        </div>
+        <div class="node s-sqd">SQD<small>Send Queue Drained</small></div>
+      </div>
+      <div class="sub-row">
+        <div class="node s-rts">RTS</div>
+        <div class="trans">
+          <div class="reason"><b>原因：主动排空</b> —— <code>modify_qp(IBV_QPS_SQD)</code>，用于改 MTU / 排空已投递 WR；进入后硬件置位 <code>sq_draining</code>（只读字段，<b>查询用</b>——轮询它判断排空是否完成）▸</div>
+          <div class="line"></div>
+        </div>
+        <div class="node s-sqd">SQD</div>
+      </div>
+      <div class="sub-row">
+        <div class="node s-rts">RTS</div>
+        <div class="trans">
+          <div class="reason"><b>原因：SQ 上 WR 出错（本地保护错误）</b> —— 如 WR 里 <b>lkey 无效</b>、<b>MR 已被 dereg</b>、<b>访问越界</b>（呼应 MR 图的 lkey/rkey 校验）；单次失败 = WR 级错误 CQE 并排空 SQ，<b>不可恢复，只能 reset</b> ▸</div>
+          <div class="line"></div>
+        </div>
+        <div class="node s-sqerr">SQErr<small>Send Queue Error</small></div>
+      </div>
+    </div>
+
+    <div class="group-title">异常 / 清理路径</div>
+    <div class="subgraph">
+      <div class="sub-row">
+        <div class="node s-rts">RTS / RTR</div>
+        <div class="trans">
+          <div class="reason"><b>原因：可靠传输层不可恢复错误</b> —— <code>timeout</code>+<code>retry_cnt</code> 用尽、<code>rnr_retry</code> 耗尽（异步事件，无需参数）。注意：单次 rkey 校验失败只产生 WR 级 CQE 或进 SQErr，<b>持续/严重的保护错误才升级到 ERR</b> ▸</div>
+          <div class="line"></div>
+        </div>
+        <div class="node s-err">ERR<small>只进不出</small></div>
+      </div>
+      <div class="sub-row">
+        <div class="node s-err">ERR / SQD / INIT 等</div>
+        <div class="trans">
+          <div class="reason"><b>原因：销毁前复位</b> —— <code>destroy_qp</code> 前清理；注意 RTS/RTR 不能直跳 RESET ▸</div>
+          <div class="line"></div>
+        </div>
+        <div class="node s-reset">RESET</div>
+      </div>
+    </div>
+
+    <div class="legend">
+      <div class="chip"><div class="dot" style="background:#24485a;"></div>地址/寻址 = 数据发到哪</div>
+      <div class="chip"><div class="dot" style="background:#3d3a2a;"></div>基本属性 = 绑哪个端口</div>
+      <div class="chip"><div class="dot" style="background:#3a2a2a;"></div>可靠传输 = 丢了怎么补</div>
+      <div class="chip"><div class="dot" style="background:#2a3a2e;"></div>权限 = 允许谁写入</div>
+      <div class="chip"><div class="dot" style="background:#332a44;"></div>原子操作 = Read/Atomic 深度</div>
+      <div class="chip"><div class="solid"></div>实线 = 跃迁（原因标在箭头上）</div>
+      <div class="chip"><div class="solidg"></div>绿线 = SQD 可回 RTS</div>
+      <div class="series">系列说明：本图实线 = modify_qp/事件导致的 QP 状态跃迁（MR 图中实线 = 控制流、虚线 = 数据流，各图内部自洽）</div>
+    </div>
+  </div>
+
+  <div class="callout">
+    💡 分类记忆法：<b>基本属性</b>回答"绑哪"（port/pkey），<b>地址</b>回答"发到哪"（GID/QPN/MTU），<b>可靠传输</b>回答"丢了怎么补"（PSN 对齐 + timeout/retry/rnr，<b>耗尽即 ERR</b>），<b>权限</b>回答"允许谁写入"（access_flags，呼应 MR 的 rkey 校验），<b>原子操作</b>回答"能并发几个 Read"（两端配对：max_rd_atomic ≤ 对端 max_dest_rd_atomic）。
+    排错先查两组对齐：<code>dest_qp_num ↔ qp_num</code>、<code>sq_psn ↔ rq_psn</code>；CM 建连失败（event 8）最终体现为底层 QP 进 ERR。
+  </div>
+
+  <div class="mnemonic">SQD 主动可回 · SQErr 出错只进 · ERR 谁都进不去出 · RESET 是唯一出口</div>
+</div>
+</body>
+</html>

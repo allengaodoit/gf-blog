@@ -2,7 +2,7 @@
 title: "RDMA代码-verbs api相关概念"
 description: "verbs api相关概念对象及关系"
 date: 2026-01-15
-lastmod: 2026-12-12
+lastmod: 2026-12-24
 draft: false
 summary: "verbs api相关概念对象及关系"
 categories: ["高性能网络"]
@@ -47,14 +47,14 @@ mermaid: false
 
 
 
-## 1. ibv_device / ibv_context —设备与上下文
+## 1. ibv_device / ibv_context
 
 |        | ibv_device                                      | ibv_context                  |
 | ------ | ----------------------------------------------- | ---------------------------- |
 | 是什么 | 一块 RDMA 网卡的**静态描述**（名字、node type） | 打开设备后获得的**工作句柄** |
 | 怎么来 | `ibv_get_device_list()` 枚举                    | `ibv_open_device(device)`    |
 
-#### 注意：
+**注意：**
 
 1.所有后续对象都从 context 创建
 
@@ -62,7 +62,7 @@ mermaid: false
 
 
 
-## 2.ibv_pd —— Protection Domain 保护域
+## 2.ibv_pd — Protection Domain
 
 pd是一个**权限隔离的容器**，把 MR、QP、AH 圈在同一个“安全域”里。
 
@@ -76,13 +76,13 @@ pd是一个**权限隔离的容器**，把 MR、QP、AH 圈在同一个“安全
 struct ibv_pd *pd = ibv_alloc_pd(context);
 ```
 
-#### 注意：
+**注意：**
 
 销毁顺序：先销 PD 里的 MR/QP/AH，再 `ibv_dealloc_pd`
 
 
 
-## 3.ibv_cq —— completion queue完成队列
+## 3.ibv_cq — completion queue
 
 **硬件往里写“完成报告”（CQE）、软件用 poll_cq 取**的环形队列。
 
@@ -98,7 +98,7 @@ struct ibv_cq *cq = ibv_create_cq(context, 16, NULL, cq_ec, 0);
 // poll_cq 拿到 wc: wc->wr_id == 2024 (埋的追踪号), wc->opcode == IBV_WC_RDMA_WRITE
 ```
 
-#### 注意：
+**注意：**
 
 1.CQE 里带 **wr_id**
 
@@ -112,7 +112,7 @@ struct ibv_cq *cq = ibv_create_cq(context, 16, NULL, cq_ec, 0);
 
 
 
-## 4.ibv_qp —— 队列对（家族核心）
+## 4.ibv_qp
 
 **发送队列（SQ）+ 接收队列（RQ）**的合体，每个队列是一条 WQE（工作队列元素）流水线。
 
@@ -131,13 +131,13 @@ struct ibv_cq *cq = ibv_create_cq(context, 16, NULL, cq_ec, 0);
 | 典型用途 | WRITE/echo、NVMe-oF、存储              | 少见             | **组播、NCCL 集合通信**           |
 | 需要 AH  | ❌                                      | ❌                | ✅                                 |
 
-#### 注意：
+**注意：**
 
 rdma_cm 建联时**内核自动**走完 INIT→RTR→RTS（“CM 是填表员”）
 
 
 
-## 5.ibv_mr —— 内存注册
+## 5.ibv_mr
 
 把一段内存**登记给网卡**，换回钥匙（lkey/rkey）。
 
@@ -148,7 +148,7 @@ struct ibv_mr *mr = ibv_reg_mr(pd, buf, len, IBV_ACCESS_REMOTE_WRITE | IBV_ACCES
 // 之后: wr.sg_list->lkey = mr->lkey (本端); 对端 WRITE 用 mr->rkey (远端)
 ```
 
-#### 注意：
+**注意：**
 
 1.**为什么要注册？**
 
@@ -172,7 +172,7 @@ UD 无连接，每包自带完整地址 → 把目的端 DLID/GID/SL 等预先�
 struct ibv_ah *ah = ibv_create_ah(pd, &ah_attr);  // 也挂在 PD 下 → 受 PD 隔离
 ```
 
-#### 注意：
+**注意：**
 
 1.**RC 不需要**：地址在建联 RTR 阶段已进 QP 上下文
 
@@ -186,7 +186,7 @@ struct ibv_ah *ah = ibv_create_ah(pd, &ah_attr);  // 也挂在 PD 下 → 受 PD
 
 是 InfiniBand/RoCE 网络中每个端口的“身份证号”——一个 128 位的地址，作用等同于以太网世界的“IP 地址”，专门用于路由和寻址：让一方的 QP 知道该把数据包发往哪个对端。对 rxe/RoCE 来说，GID 本质上就是 IPv6 地址的封装。
 
-![img](https://i-blog.csdnimg.cn/direct/9aa2ee84e72d42548caf3550c4612eee.png)![点击并拖拽以移动](data:image/gif;base64,R0lGODlhAQABAPABAP///wAAACH5BAEKAAAALAAAAAABAAEAAAICRAEAOw==)编辑
+![img](pic3.png)
 
 #### GID 的三大用途：
 
@@ -196,7 +196,7 @@ struct ibv_ah *ah = ibv_create_ah(pd, &ah_attr);  // 也挂在 PD 下 → 受 PD
 
 3.数据到达后，内核检查包的目的 GID 是否与本端端口的 GID 匹配——不匹配直接丢弃
 
-#### GID是如何来的：
+**GID是如何来的：**
 
 | 来源                            | 形式                                       | 例子                     |
 | ------------------------------- | ------------------------------------------ | ------------------------ |
@@ -210,7 +210,7 @@ struct ibv_ah *ah = ibv_create_ah(pd, &ah_attr);  // 也挂在 PD 下 → 受 PD
 
 是 RDMA 网络中每个通信端点的“连接编号”——一个 24 位的数字，作用等同于 TCP/IP 世界里的“端口号”，专门用于**多路复用**：数据到达机器后，决定交给这台机器上的哪一个连接（QP）。
 
-#### QPN作用：
+**QPN作用：**
 
 1.RTR 阶段：告诉本端“往哪个编号发”。A 的包到达 B 的网卡后，内核查：“目的 QPN=18 → 这是 B 上那个等数据的 QP” → 数据放进该 QP 的接收队列挂钩的 `recv_buf`
 
@@ -222,7 +222,7 @@ struct ibv_ah *ah = ibv_create_ah(pd, &ah_attr);  // 也挂在 PD 下 → 受 PD
 
 一个 24 位的起始序号，作用等同于 TCP 的“初始序列号（ISN）”，专门用于**可靠传输**：让收发双方对“包的顺序”达成一致，检测丢包、重复和乱序。
 
-#### PSN作用：
+**PSN作用：**
 
 RC（Reliable Connection，可靠连接）类型的 QP 承诺：**不丢、不重、不乱序**。这个承诺靠 PSN 兑现：
 

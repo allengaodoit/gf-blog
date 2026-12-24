@@ -1,5 +1,5 @@
 ---
-title: "代码实践 1：echo 服务器"
+title: "代码实践 2：echo 服务器(rdma_cm api)"
 cover:
   image: "topology.png"        # Page Bundle 内文件名，或 /images/xx.png
   caption: "RDMA echo 架构"
@@ -13,7 +13,7 @@ summary: "用 200 行 C 实现 RDMA epoll 客户端"
 categories: ["高性能网络"]
 tags: ["RDMA", "Linux", "epoll", "C"]
 series: ["rdma系列"]
-series_order: 8
+series_order: 10
 weight: 10
 showTableOfContents: true
 showReadingTime: true
