@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>收包主线流程图 · 主次分明版（4.1.15 + 上下文 + 态标注）</title>
+<style>
+  body {
+    font-family: "Microsoft YaHei", sans-serif;
+    background: #1e1e2e;
+    color: #cdd6f4;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 15px;
+  }
+  h1 { font-size: 20px; color: #f5c2e7; margin-bottom: 20px; }
+
+  /* ===== 主角：数据层 ===== */
+  .layer {
+    width: 620px; max-width: 92vw;
+    border: 3px solid; border-radius: 14px;
+    padding: 18px 26px; text-align: center;
+    box-sizing: border-box;
+    position: relative;
+  }
+  .layer .step  { font-size: 18px; font-weight: bold; margin: 4px 0; }
+  .layer .small { font-size: 13px; color: #a6adc8; margin-top: 6px; }
+  .mono { font-family: Consolas, "JetBrains Mono", monospace; }
+
+  /* ===== 角标（左：态 ｜ 右：上下文）===== */
+  .tag {
+    position: absolute; top: -11px;
+    font-size: 11px; padding: 1px 8px;
+    border-radius: 8px; background: #313244;
+  }
+  .tag.right { right: 14px; }
+  .tag.left  { left: 14px; }
+  .tag.hard  { color:#f38ba8; border:1px solid #f38ba8; }
+  .tag.soft  { color:#fab387; border:1px solid #fab387; }
+  .tag.proc  { color:#a6e3a1; border:1px solid #a6e3a1; }
+  .tag.kern  { color:#cba6f7; border:1px solid #cba6f7; }
+  .tag.user  { color:#f9e2af; border:1px solid #f9e2af; }
+
+  /* ===== 参与主角行 ===== */
+  .actor {
+    font-size: 12px; color: #cba6f7; margin-top: 5px;
+  }
+  .actor b { color: #cdd6f4; font-weight: bold; }
+
+  .iface { border-color:#f38ba8; } .iface .step { color:#f38ba8; }
+  .ip    { border-color:#89b4fa; } .ip    .step { color:#89b4fa; }
+  .trans { border-color:#94e2d5; } .trans .step { color:#94e2d5; }
+  .sock  { border-color:#a6e3a1; } .sock  .step { color:#a6e3a1; }
+  .app   { border-color:#f9e2af; } .app   .step { color:#f9e2af; }
+
+  /* ===== 闸机 ===== */
+  .gate {
+    width: 440px; max-width: 80vw;
+    border: 1px dashed #fab387; border-radius: 8px;
+    padding: 7px 14px; text-align: center;
+    box-sizing: border-box;
+    background: rgba(250,179,135,0.08);
+    position: relative;
+  }
+  .gate .step { font-size: 13px; font-weight: normal; color: #fab387; }
+  .gate .basis { font-size: 12px; color: #a6adc8; margin-top: 3px; }
+  .gate .actor { font-size: 11px; margin-top: 3px; }
+  .gate .tag { top: -9px; }
+  .gate .tag.right { right: 10px; font-size: 10px; padding: 0 6px; }
+  .gate .tag.left  { left: 10px; font-size: 10px; padding: 0 6px; }
+
+  .arrow { color:#f5c2e7; font-size:24px; margin:10px 0; text-align:center; }
+  .arrow.small-a { font-size:16px; color:#fab387; margin:6px 0; }
+
+  /* ===== 内核态/用户态边界线 ===== */
+  .boundary {
+    width: 620px; max-width: 92vw;
+    border-top: 2px dashed #cba6f7;
+    margin: 6px 0; position: relative;
+  }
+  .boundary span {
+    position: absolute; left: 50%; top: -11px;
+    transform: translateX(-50%);
+    background: #1e1e2e; padding: 0 12px;
+    font-size: 12px; color: #cba6f7; white-space: nowrap;
+  }
+
+  /* ===== 顶部图例 ===== */
+  .legend {
+    display: flex; gap: 14px; justify-content: center; flex-wrap: wrap;
+    font-size: 12px; color: #a6adc8; margin-bottom: 20px;
+  }
+  .legend i {
+    display: inline-block; width: 10px; height: 10px;
+    border-radius: 3px; margin-right: 5px; vertical-align: middle;
+  }
+
+  .rule {
+    margin-top: 30px; width: 620px; max-width: 92vw;
+    background: #181825; border-radius: 10px;
+    padding: 12px 18px; font-size: 14px;
+    text-align: center; color: #a6adc8;
+    border: 1px solid #45475a;
+  }
+  .rule b { color: #f5c2e7; }
+</style>
+</head>
+<body>
+
+<h1>📥 收包主线流程图（4.1.15）</h1>
+
+<div class="legend">
+  <span><i style="border:1px solid #f38ba8"></i>硬中断</span>
+  <span><i style="border:1px solid #fab387"></i>软中断</span>
+  <span><i style="border:1px solid #a6e3a1"></i>进程</span>
+  <span><i style="border:1px solid #cba6f7"></i>内核态</span>
+  <span><i style="border:1px solid #f9e2af"></i>用户态</span>
+  <span><i style="border:1px solid #cba6f7; background:#cba6f7"></i>态边界</span>
+</div>
+
+<!-- ============ 接口层·上半部 ============ -->
+<div class="layer iface">
+  <span class="tag left kern">内核态</span>
+  <span class="tag right hard">硬中断</span>
+  <div class="step">接口层·上半部：DMA → RX中断 → <span class="mono">fec_enet_interrupt</span>（只挂号）</div>
+  <div class="small">napi_schedule 触发 NET_RX_SOFTIRQ</div>
+  <div class="actor">主角：<b>网卡硬件（IMX6 FEC 控制器）</b> × <b>驱动 ISR</b></div>
+</div>
+<div class="arrow small-a">⬇</div>
+
+<!-- ============ 接口层·下半部 ============ -->
+<div class="layer iface">
+  <span class="tag left kern">内核态</span>
+  <span class="tag right soft">软中断</span>
+  <div class="step">接口层·下半部：NAPI → <span class="mono">fec_enet_rx_napi → fec_enet_rx</span></div>
+  <div class="small">认领 skb · 剥以太网头 · 写 skb->protocol（eth_type_trans）</div>
+  <div class="actor">主角：<b>驱动 NAPI poll</b> × <b>内核 skb 分配器</b>（数据此时已在 DMA 环形缓冲区，由驱动搬入 skb）</div>
+</div>
+<div class="arrow small-a">⬇</div>
+
+<!-- ============ 闸机① ============ -->
+<div class="gate">
+  <span class="tag left kern">内核态</span>
+  <span class="tag right soft">软中断</span>
+  <div class="step">闸机① <span class="mono">__netif_receive_skb_core</span> ｜ 查 ptype_base（以太网Type字段）</div>
+  <div class="actor">主角：<b>内核协议栈框架</b>（协议注册表）</div>
+</div>
+<div class="arrow small-a">⬇</div>
+
+<!-- ============ IP层 ============ -->
+<div class="layer ip">
+  <span class="tag left kern">内核态</span>
+  <span class="tag right soft">软中断</span>
+  <div class="step">IP 层：<span class="mono">ip_rcv</span> / <span class="mono">ipv6_rcv</span></div>
+  <div class="small">校验 IP 头（长度/校验和）· 此处不剥头（4.1 剥头在闸机②内）</div>
+  <div class="actor">主角：<b>内核 IP 协议栈</b>（net/ipv4/ip_input.c）</div>
+</div>
+<div class="arrow small-a">⬇</div>
+
+<!-- ============ 闸机② ============ -->
+<div class="gate">
+  <span class="tag left kern">内核态</span>
+  <span class="tag right soft">软中断</span>
+  <div class="step">闸机② <span class="mono">ip_local_deliver_finish</span>：先 skb_pull 剥 IP 头 ｜ 查 inet_protos[]（6=TCP · 17=UDP）</div>
+  <div class="actor">主角：<b>内核 IP 层</b> × <b>L4 协议注册表</b></div>
+</div>
+<div class="arrow small-a">⬇</div>
+
+<!-- ============ 传输层 ============ -->
+<div class="layer trans">
+  <span class="tag left kern">内核态</span>
+  <span class="tag right soft">软中断</span>
+  <div class="step">传输层：<span class="mono">tcp_v4_rcv</span> / <span class="mono">udp_rcv</span></div>
+  <div class="small">先取传输头（查表键在头里）→ 查 sock</div>
+  <div class="actor">主角：<b>内核 TCP/UDP 协议栈</b> × <b>sock 哈希表</b>（你进程的 socket 在此被认领）</div>
+</div>
+<div class="arrow">⬇</div>
+
+<!-- ============ Socket层 ============ -->
+<div class="layer sock">
+  <span class="tag left kern">内核态</span>
+  <span class="tag right soft">软中断</span>
+  <div class="step">Socket 层：skb 挂入接收队列 → 唤醒进程</div>
+  <div class="small">sk_data_ready 唤醒正阻塞在该 socket 上的进程</div>
+  <div class="actor">主角：<b>内核 socket 子系统</b> × <b>你的进程（被动方：被唤醒）</b></div>
+</div>
+<div class="arrow">⬇</div>
+
+<!-- ============ 内核态/用户态边界 ============ -->
+<div class="boundary"><span>态边界：recv() 系统调用 —— 上 = 内核态，下 = 用户态</span></div>
+
+<!-- ============ 应用层 ============ -->
+<div class="layer app">
+  <span class="tag left user">用户态</span>
+  <span class="tag right proc">进程</span>
+  <div class="step">应用层：<span class="mono">recv()</span> → 内核拷贝到用户空间</div>
+  <div class="small">进程陷入内核（recv 是系统调用，仍在内核态执行拷贝），返回后数据进入用户缓冲区</div>
+  <div class="actor">主角：<b>你的应用程序</b>（发起者）× <b>内核拷贝逻辑</b>（执行者，clone 时内核态，返回后用户态）</div>
+</div>
+
+<div class="rule">
+  📌 规律：<b>每剥一层头 → 用刚露出的字段查注册表 → 分发下一层</b><br>
+  大框 = 数据处理层 ｜ 虚线小条 = 分发闸机 ｜ 右角标 = 上下文 ｜ 左角标 = 态 ｜ 紫字 = 参与主角<br>
+  ⚠ 态视角：上半部→Socket 层全程<b>内核态</b>；唯一边界是 recv() 系统调用——应用发起时陷入内核，拷贝完返回用户态<br>
+  ⚠ 上下文视角：主线全程<b>软中断</b>——只有最上"挂号"是硬中断、最下 recv() 是进程
+</div>
+
+</body>
+</html>

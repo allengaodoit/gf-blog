@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>包的一生 × sk_buff 的一生 · 修订版（4.1.15）</title>
+<style>
+  body {
+    font-family: "Microsoft YaHei", sans-serif;
+    background: #1e1e2e; color: #cdd6f4;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 40px 15px;
+  }
+  h1 { font-size: 20px; color: #f5c2e7; margin-bottom: 6px; }
+  .sub { font-size: 13px; color: #6c7086; margin-bottom: 20px; text-align: center; }
+  .mono { font-family: Consolas, "JetBrains Mono", monospace; }
+
+  .legend {
+    display: flex; gap: 14px; justify-content: center; flex-wrap: wrap;
+    font-size: 12px; color: #a6adc8; margin-bottom: 16px;
+  }
+  .legend i {
+    display: inline-block; width: 10px; height: 10px;
+    border-radius: 3px; margin-right: 5px; vertical-align: middle;
+  }
+
+  .head {
+    display: grid; grid-template-columns: 330px 50px 370px;
+    gap: 0; width: 800px; max-width: 96vw; margin-bottom: 8px;
+  }
+  .head div {
+    text-align: center; font-size: 14px; font-weight: bold;
+    padding: 7px 0; border-radius: 8px;
+  }
+  .head .l { background: rgba(243,139,168,.12); color: #f38ba8; border: 1px solid #f38ba8; }
+  .head .r { background: rgba(137,180,250,.12); color: #89b4fa; border: 1px solid #89b4fa; }
+
+  .row {
+    display: grid; grid-template-columns: 330px 50px 370px;
+    gap: 0; width: 800px; max-width: 96vw;
+    margin: 4px 0; align-items: stretch;
+  }
+  .pk, .sk { border-radius: 10px; padding: 9px 13px; box-sizing: border-box; }
+  .pk { border: 2px solid; text-align: center; }
+  .sk { border: 1px dashed #89b4fa; background: rgba(137,180,250,.06);
+        display: flex; flex-direction: column; justify-content: center; }
+  .pk .t  { font-size: 14px; font-weight: bold; }
+  .pk .s  { font-size: 11px; color: #a6adc8; margin-top: 3px; }
+  .sk .op { font-size: 13px; color: #89b4fa; }
+  .sk .d  { font-size: 11px; color: #a6adc8; margin-top: 3px; }
+  .sk .op .mono { color: #94e2d5; }
+
+  .c-hard { border-color:#f38ba8; } .c-hard .t { color:#f38ba8; }
+  .c-soft { border-color:#fab387; } .c-soft .t { color:#fab387; }
+  .c-ip   { border-color:#89b4fa; } .c-ip  .t { color:#89b4fa; }
+  .c-tr   { border-color:#94e2d5; } .c-tr  .t { color:#94e2d5; }
+  .c-sock { border-color:#a6e3a1; } .c-sock .t { color:#a6e3a1; }
+  .c-app  { border-color:#f9e2af; } .c-app .t { color:#f9e2af; }
+
+  .tag {
+    position: absolute; top: -9px; right: 10px;
+    font-size: 10px; padding: 0 6px;
+    border-radius: 6px; background: #313244;
+  }
+  .pk { position: relative; }
+  .tag.hard { color:#f38ba8; border:1px solid #f38ba8; }
+  .tag.soft { color:#fab387; border:1px solid #fab387; }
+  .tag.proc { color:#a6e3a1; border:1px solid #a6e3a1; }
+
+  .link { display: flex; align-items: center; justify-content: center; }
+  .link span { color: #cba6f7; font-size: 18px; }
+  .gap { text-align: center; color: #f5c2e7; font-size: 14px; line-height: 1; margin: 2px 0; }
+
+  .delta { color: #f9e2af; font-weight: bold; }
+
+  /* 态拆解框：recv 跨态，拆两行 */
+  .ctxrow { display: grid; grid-template-columns: 330px 50px 370px;
+            gap: 0; width: 800px; max-width: 96vw; margin: 4px 0; }
+  .ctxline {
+    grid-column: 3; border: 1px dashed #f9e2af;
+    border-radius: 8px; padding: 7px 13px;
+    font-size: 12px; color: #f9e2af;
+    background: rgba(249,226,175,.05);
+  }
+  .ctxline b { color: #f5c2e7; }
+  .arrowd { grid-column: 3; text-align: center; color: #f5c2e7; font-size: 12px; margin: 2px 0; }
+
+  .rule {
+    margin-top: 24px; width: 800px; max-width: 96vw;
+    background: #181825; border-radius: 10px;
+    padding: 12px 18px; font-size: 13px;
+    text-align: center; color: #a6adc8;
+    border: 1px solid #45475a;
+  }
+  .rule b { color: #f5c2e7; }
+</style>
+</head>
+<body>
+
+<h1>📦 包的一生 × sk_buff 的一生（修订版）</h1>
+<div class="sub">左：包走到哪一站 ｜ 右：这一站对 skb 做了什么 ｜ 修订：剥头节奏 / FEC 对齐 / copybreak / GRO 常态 / truesize / early_demux / recv 跨态</div>
+
+<div class="legend">
+  <span><i style="border:1px solid #f38ba8"></i>硬中断</span>
+  <span><i style="border:1px solid #fab387"></i>软中断</span>
+  <span><i style="border:1px solid #a6e3a1"></i>进程</span>
+  <span><i style="border:1px dashed #89b4fa"></i>skb 操作</span>
+  <span><i style="color:#f9e2af">●</i> 黄字 = skb 关键变化</span>
+</div>
+
+<div class="head">
+  <div class="l">包的一生（流程站）</div>
+  <div></div>
+  <div class="r">sk_buff 的一生（载体变化）</div>
+</div>
+
+<!-- 0 DMA -->
+<div class="row">
+  <div class="pk c-hard"><span class="tag soft">软中断·前</span>
+    <div class="t">DMA 搬运（无 CPU）</div>
+    <div class="s">包躺在 rx 环形缓冲区 BD 里</div>
+  </div>
+  <div class="link"><span>⟶</span></div>
+  <div class="sk">
+    <div class="op"><span class="delta">还没有 skb</span>——包只是内存字节</div>
+    <div class="d">rx 环里常驻一批 probe 时预分配的 skb（rx skb 池），此刻由 DMA 独占</div>
+  </div>
+</div>
+<div class="gap">⬇</div>
+
+<!-- 1 ISR -->
+<div class="row">
+  <div class="pk c-hard"><span class="tag hard">硬中断</span>
+    <div class="t">① <span class="mono">fec_enet_interrupt</span> 挂号</div>
+    <div class="s">关门 + 贴条子，不碰包</div>
+  </div>
+  <div class="link"><span>⟶</span></div>
+  <div class="sk">
+    <div class="op">仍无 skb——只有 BD/IEVENT 在记账</div>
+  </div>
+</div>
+<div class="gap">⬇</div>
+
+<!-- 2 NAPI -->
+<div class="row">
+  <div class="pk c-soft"><span class="tag soft">软中断</span>
+    <div class="t">② <span class="mono">fec_enet_rx</span>（budget 由内核给）</div>
+    <div class="s">逐包查 BD → 认领</div>
+  </div>
+  <div class="link"><span>⟶</span></div>
+  <div class="sk">
+    <div class="op">按 rx_align/RACC 做 headroom 对齐（让 IP 头落 4 字节边界）→ <span class="mono">skb_put</span> 填数据</div>
+    <div class="d">小包(≤copybreak)：新 alloc 小 skb + memcpy，rx 池的 <span class="delta">老 skb 不死、回环继续服务 DMA</span>；大包：新 skb 替换环位，旧 buffer 交出去——<span class="delta">交出去的 skb 在此"出生"</span></div>
+  </div>
+</div>
+<div class="gap">⬇</div>
+
+<!-- 3 eth_type_trans -->
+<div class="row">
+  <div class="pk c-soft"><span class="tag soft">软中断</span>
+    <div class="t">③ L2 收尾 <span class="mono">eth_type_trans</span></div>
+    <div class="s">认出这是以太网帧</div>
+  </div>
+  <div class="link"><span>⟶</span></div>
+  <div class="sk">
+    <div class="op">记 <span class="delta">mac_header</span>（原位）→ <span class="mono">skb_pull(14B)</span>：<span class="delta">data 已滑过以太头</span> → 设 <span class="delta">protocol</span></div>
+    <div class="d">L2 头在这里就剥了（剥头=data 右移）——后面只是指针继续滑</div>
+  </div>
+</div>
+<div class="gap">⬇</div>
+
+<!-- 4 GRO -->
+<div class="row">
+  <div class="pk c-soft"><span class="tag soft">软中断</span>
+    <div class="t">④ <span class="mono">napi_gro_receive</span>（驱动出口）</div>
+    <div class="s">尝试同流小包聚合</div>
+  </div>
+  <div class="link"><span>⟶</span></div>
+  <div class="sk">
+    <div class="op">大多数包 <span class="delta">不聚合直接透传</span>（线性、data_len=0）；TCP 流聚合才 frags 化</div>
+    <div class="d">聚合命中 → truesize 跳增（SG 布局）；不命中 → 布局不变</div>
+  </div>
+</div>
+<div class="gap">⬇</div>
+
+<!-- 5 分发① -->
+<div class="row">
+  <div class="pk c-soft"><span class="tag soft">软中断</span>
+    <div class="t">⑤ 分发① <span class="mono">__netif_receive_skb_core</span></div>
+    <div class="s">查 ptype_base，凭 protocol 分发</div>
+  </div>
+  <div class="link"><span>⟶</span></div>
+  <div class="sk">
+    <div class="op">data 此时已指向 IP 头——纯查表分发，不碰头</div>
+  </div>
+</div>
+<div class="gap">⬇</div>
+
+<!-- 6 IP层 -->
+<div class="row">
+  <div class="pk c-ip"><span class="tag soft">软中断</span>
+    <div class="t">⑥ IP 层 <span class="mono">ip_rcv</span>（只校验）</div>
+    <div class="s">查长度/校验和</div>
+  </div>
+  <div class="link"><span>⟶</span></div>
+  <div class="sk">
+    <div class="op"><span class="mono">skb_reset_network_header</span>：<span class="delta">登记 network_header</span> · 写 <span class="delta">cb[48]</span>（IPCB）</div>
+    <div class="d">开 early_demux 时 skb->sk 在这里就提前挂上了（省传输层查表）</div>
+  </div>
+</div>
+<div class="gap">⬇</div>
+
+<!-- 7 分发② -->
+<div class="row">
+  <div class="pk c-ip"><span class="tag soft">软中断</span>
+    <div class="t">⑦ 分发② <span class="mono">ip_local_deliver_finish</span></div>
+    <div class="s">查 inet_protos[]（Protocol 字段）</div>
+  </div>
+  <div class="link"><span>⟶</span></div>
+  <div class="sk">
+    <div class="op"><span class="mono">skb_pull</span> 剥 IP 头 · 登记 <span class="delta">transport_header</span></div>
+    <div class="d">头没删，只是 data 又滑了一段（可回滚）</div>
+  </div>
+</div>
+<div class="gap">⬇</div>
+
+<!-- 8 传输层 -->
+<div class="row">
+  <div class="pk c-tr"><span class="tag soft">软中断</span>
+    <div class="t">⑧ <span class="mono">tcp_v4_rcv</span> / <span class="mono">udp_rcv</span></div>
+    <div class="s">先取传输头（键在头里）→ 查 sock</div>
+  </div>
+  <div class="link"><span>⟶</span></div>
+  <div class="sk">
+    <div class="op"><span class="delta">skb->sk 被赋值（若 early_demux 未提前挂）</span></div>
+    <div class="d">包找到主人，不再是孤儿</div>
+  </div>
+</div>
+<div class="gap">⬇</div>
+
+<!-- 9 Socket层 -->
+<div class="row">
+  <div class="pk c-sock"><span class="tag soft">软中断</span>
+    <div class="t">⑨ Socket 层</div>
+    <div class="s">入队 + 唤醒（依状态）</div>
+  </div>
+  <div class="link"><span>⟶</span></div>
+  <div class="sk">
+    <div class="op">挂 <span class="mono">sk_receive_queue</span> · <span class="delta">truesize 记入 sk_rmem_alloc</span>（tcp_queue_rcv）</div>
+    <div class="d">用户正阻塞在 recv 上时可能直接拷走、不入队</div>
+  </div>
+</div>
+<div class="gap">⬇</div>
+
+<!-- 10 recv 跨态拆解 -->
+<div class="ctxrow">
+  <div class="ctxline">
+    <b>⑩a recv 陷入内核（内核态）</b>：<span class="mono">skb_copy_datagram_msg</span> 拷到用户缓冲区 → <span class="mono">kfree_skb</span>：users 减 1，<span class="delta">减到 0 才真释放</span>（clone/共享时数据可能仍被引用）
+  </div>
+  <div class="arrowd">⬇ 返回</div>
+  <div class="ctxline">
+    <b>⑩b 返回用户态（进程）</b>：数据已在应用缓冲区，skb 与包同时完成使命
+  </div>
+</div>
+
+<div class="rule">
+  📌 包的一生：<b>每剥一层头 → 查注册表 → 分发下一层</b>（剥头=data 右移，数据一个字节不动）<br>
+  📌 skb 的一生：<b>rx 池常驻 → 交出时出生 → protocol 定票 → data 逐层滑动 → 找主(sk) → 记账(rmem) → 释放</b><br>
+  ⚠ truesize 是 socket 的<b>内存占用记账口径</b>：GRO 聚合会跳增，copybreak/clone/释放会回落——<b>不等于 len，也不单调</b><br>
+  💡 本图是收包单程；TX 方向是镜像逆过程（push 加头代替 pull 剥头）——发包篇见
+</div>
+
+</body>
+</html>

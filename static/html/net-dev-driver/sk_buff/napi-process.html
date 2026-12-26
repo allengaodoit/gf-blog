@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<style>
+  body { font-family: "Microsoft YaHei", sans-serif; background:#f5f6fa; display:flex; flex-direction:column; align-items:center; padding:30px; }
+  .box { background:#fff; border:3px solid #34495e; border-radius:12px; padding:16px 28px; text-align:center; max-width:560px; box-shadow:0 3px 8px rgba(0,0,0,.12); }
+  .box h3 { margin:0 0 8px; font-size:18px; }
+  .box p { margin:4px 0; font-size:14px; color:#555; }
+  .once { border-color:#8e44ad; background:#f6f0fc; }      /* 登记一次 */
+  .hard { border-color:#e74c3c; background:#fdeeee; }      /* 硬中断 */
+  .soft { border-color:#e67e22; background:#fef4e7; }      /* 软中断 */
+  .poll { border-color:#2980b9; background:#eaf4fd; }      /* poll */
+  .decide { border-color:#27ae60; background:#eafaf1; }    /* 决策 */
+  .arrow { font-size:26px; color:#34495e; margin:6px 0; }
+  .arrow span { font-size:13px; color:#888; vertical-align:middle; margin-left:8px; }
+  .loop-box { border:2px dashed #c0392b; border-radius:12px; padding:14px; background:#fff5f5; max-width:600px; text-align:center; }
+  .tag { display:inline-block; padding:2px 10px; border-radius:10px; color:#fff; font-size:12px; margin-bottom:6px; }
+  .t1{background:#8e44ad}.t2{background:#e74c3c}.t3{background:#e67e22}.t4{background:#2980b9}.t5{background:#27ae60}
+  .star { color:#c0392b; font-weight:bold; }
+</style>
+</head>
+<body>
+
+<div class="box once">
+  <span class="tag t1">开机 · 只一次</span>
+  <h3>① 登记员：netif_napi_add</h3>
+  <p>绑定回调 fec_enet_rx_napi ｜ 设 budget=64 ｜ 状态="等待中断"</p>
+</div>
+
+<div class="arrow">▼ <span>登记完成，进入运行期</span></div>
+
+<div class="box hard">
+  <span class="tag t2">硬中断 · 微秒级 · 唯一入口</span>
+  <h3>② 挂号员：fec_enet_interrupt</h3>
+  <p>读 IEVENT → 写回 ack（防重复触发）</p>
+  <p>napi_schedule_prep（握手，防重号）</p>
+  <p>★ 关门：写 FEC_IMASK 屏蔽 RX/TX 中断</p>
+  <p>★ 贴条子：__napi_schedule → NET_RX_SOFTIRQ</p>
+</div>
+
+<div class="arrow">▼ <span>硬中断退场，内核稍后检查条子</span></div>
+
+<div class="box soft">
+  <span class="tag t3">软中断 · 内核侧</span>
+  <h3>③ 兑现员：net_rx_action</h3>
+  <p>看到条子 → 调用登记的 poll</p>
+</div>
+
+<div class="arrow">▼</div>
+
+<div class="box poll">
+  <span class="tag t4">poll · 每轮上限 64</span>
+  <h3>④ 干活人：fec_enet_rx_napi</h3>
+  <p>循环收包：查描述符 → 造 skb → 交协议栈（DMA 期间持续入队，主动查即收走）</p>
+  <p>顺手 fec_enet_tx 清理发送（TX 搭车）</p>
+  <p><b>return pkts ← 驱动报数，内核不查硬件</b></p>
+</div>
+
+<div class="arrow">▼ <span>内核只看返回值</span></div>
+
+<div class="box decide">
+  <span class="tag t5">决策</span>
+  <h3>⑤ pkts == 64 ？</h3>
+</div>
+
+<div class="arrow">│
+  <span style="color:#c0392b"><b>是（干满，有积压）</b></span> &nbsp;&nbsp;&nbsp;&nbsp;
+  <span style="color:#27ae60"><b>否（搬空）</b></span>
+</div>
+
+<div style="display:flex; gap:30px; align-items:flex-start;">
+  <div class="loop-box" style="flex:1">
+    <h3 style="color:#c0392b; margin:0 0 6px;">🔄 续班（★这就是循环）</h3>
+    <p style="font-size:13px">不开门、不 complete<br>
+    内核<b>当场再调一次 poll</b>（同一次软中断内）<br>
+    budget 重置 64，回到 ④<br>
+    软中断总时间超限 → 重新贴条子，下次软中断续<br>
+    <b>循环由内核驱动，poll 自己不转圈</b></p>
+  </div>
+  <div class="box" style="flex:1; border-color:#27ae60; background:#eafaf1;">
+    <h3 style="color:#27ae60">✅ 收工</h3>
+    <p>napi_complete（状态切回"等待中断"）</p>
+    <p>★ 开门：写 FEC_DEFAULT_IMASK 恢复中断</p>
+    <p>此瞬间若 IEVENT 有挂账（收工瞬间来包的"欠条"）→ 立刻触发中断</p>
+  </div>
+</div>
+
+<div class="arrow">▼</div>
+
+<div class="box" style="border-color:#7f8c8d; background:#f4f4f4;">
+  <h3>💤 休眠</h3>
+  <p>无任何代码在跑，纯等待</p>
+  <p><b>下一个包 → 新的硬中断点火 → 回到 ②</b>（软中断从不主动发起）</p>
+</div>
+
+</body>
+</html>
