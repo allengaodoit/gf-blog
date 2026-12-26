@@ -2,11 +2,11 @@
 title: "GPU Direct RDMA"
 description: "介绍 GPU Direct RDMA"
 date: 2026-12-15
-lastmod: 2026-12-15
+lastmod: 2026-12-27
 draft: false
 summary: "介绍 GPU Direct RDMA"
 categories: ["高性能网络"]
-tags: ["RDMA", "Linux", "epoll", "C"]
+tags: ["RDMA", "epoll", "C"]
 series: ["rdma系列"]
 series_order: 14
 weight: 10

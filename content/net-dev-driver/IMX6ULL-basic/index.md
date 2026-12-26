@@ -2,11 +2,11 @@
 title: "IMX6ULL 的基本使用"
 description: "网络设备驱动开发的基本概念"
 date: 2026-12-24
-lastmod: 2026-12-26
+lastmod: 2026-12-27
 draft: false
 summary: "网络设备驱动开发的基本概念——系统烧写与启动验证"
 categories: ["网络设备驱动"]
-tags: ["驱动", "Linux", "IMX6ULL"]
+tags: ["驱动", "IMX6ULL"]
 series: ["网络设备驱动"]
 series_order: 1
 weight: 10

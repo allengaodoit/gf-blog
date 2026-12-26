@@ -2,11 +2,11 @@
 title: "网络设备收包流程"
 description: "从 NAPI 三函数到 sk_buff，拆解一个包从网卡到应用的全旅程"
 date: 2026-12-26
-lastmod: 2026-12-26
+lastmod: 2026-12-27
 draft: false
 summary: "从 NAPI 三函数到 sk_buff，拆解一个包从网卡到应用的全旅程"
 categories: ["网络设备驱动"]
-tags: ["Linux", "NAPI", "sk_buff"]
+tags: ["NAPI", "sk_buff"]
 series: ["网络设备驱动"]
 series_order: 1
 weight: 10
@@ -184,6 +184,8 @@ static int fec_enet_rx_napi(struct napi_struct *napi, int budget)
    🔗 包和sk_buff流程对比</a>
 
 ![image-20261226184411673](assets/image-20261226184411673.png)
+
+### 1.数据结构：
 
 #### (1) 四指针 + 长度组（布局核心）
 

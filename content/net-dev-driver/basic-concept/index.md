@@ -2,11 +2,11 @@
 title: "基本概念"
 description: "网络设备驱动开发的基本概念"
 date: 2026-12-15
-lastmod: 2026-12-15
+lastmod: 2026-12-27
 draft: false
 summary: "网络设备驱动开发的基本概念"
 categories: ["网络设备驱动"]
-tags: ["RDMA", "Linux", "epoll", "C"]
+tags: ["RDMA", "epoll"]
 series: ["网络设备驱动"]
 series_order: 1
 weight: 10

@@ -2,11 +2,11 @@
 title: "RDMA代码-cm相关概念"
 description: "cm概念对象及关系"
 date: 2026-01-15
-lastmod: 2026-12-12
+lastmod: 2026-12-27
 draft: false
 summary: "cm概念对象及关系"
 categories: ["高性能网络"]
-tags: ["RDMA", "Linux", "epoll", "C"]
+tags: ["RDMA", "epoll", "C"]
 series: ["rdma系列"]
 series_order: 5
 weight: 10

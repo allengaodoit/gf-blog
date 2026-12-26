@@ -2,11 +2,11 @@
 title: "DCQCN全链路"
 description: "介绍DCQCN的全链路"
 date: 2026-12-13
-lastmod: 2026-12-24
+lastmod: 2026-12-27
 draft: false
 summary: "介绍DCQCN的全链路"
 categories: ["高性能网络"]
-tags: ["RDMA", "Linux", "epoll", "C"]
+tags: ["RDMA", "epoll", "C"]
 series: ["rdma系列"]
 series_order: 13
 weight: 10

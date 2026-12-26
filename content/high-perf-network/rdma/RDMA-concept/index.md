@@ -2,11 +2,11 @@
 title: "RDMA的名词及解释"
 description: "RDMA的名词及解释"
 date: 2026-01-15
-lastmod: 2026-12-12
+lastmod: 2026-12-27
 draft: false
 summary: "RDMA的名词及解释"
 categories: ["高性能网络"]
-tags: ["RDMA", "Linux", "epoll", "C"]
+tags: ["RDMA", "epoll", "C"]
 series: ["rdma系列"]
 series_order: 1
 weight: 10

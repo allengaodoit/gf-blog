@@ -2,11 +2,11 @@
 title: "RDMA流程解析"
 description: "RDMA流程解析"
 date: 2026-01-15
-lastmod: 2026-12-12
+lastmod: 2026-12-27
 draft: false
 summary: "RDMA流程解析"
 categories: ["高性能网络"]
-tags: ["RDMA", "Linux", "epoll", "C"]
+tags: ["RDMA", "epoll", "C"]
 series: ["rdma系列"]
 series_order: 4
 weight: 10

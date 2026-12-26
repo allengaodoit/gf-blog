@@ -2,11 +2,11 @@
 title: "RDMA架构及编程概述"
 description: "RDMA架构及编程概述"
 date: 2026-01-15
-lastmod: 2026-12-12
+lastmod: 2026-12-27
 draft: false
 summary: "RDMA架构及编程概述"
 categories: ["高性能网络"]
-tags: ["RDMA", "Linux", "epoll", "C"]
+tags: ["RDMA", "epoll", "C"]
 series: ["rdma系列"]
 series_order: 2
 weight: 10
